@@ -106,3 +106,29 @@
 | 서버 VLM | Qwen3.5-27B / Qwen3-VL-32B | KETI HAECHI-27B (데이터 출처를 확인한 뒤) | HyperCLOVA X 계열 (REVIEW) |
 | E2E 비교 대상 | Docling, PP-StructureV3, PaddleOCR-VL | MinerU (Pro-2605 가중치), Marker (BENCH) | Chandra, HunyuanOCR |
 | 문서 분류 | 자체 학습 (Qwen3.5-0.8B 또는 xlm-r) | KETI CorpusClassifier (보조 주제 신호) | LayoutLMv3 |
+
+## 6. 재검토 (2026-11-30, ADR-0008)
+
+Phase 0에서는 "ALLOW" 판정과 "확인 불가" 항목이 함께 붙은 모델들이 있었다. 이를 리스크 축별로 다시 분류했다. **§1~§4 표의 판정보다 이 표가 우선한다.**
+
+- 학습 데이터 미공개는 상업적 이용 금지와 같은 것으로 보지 않는다. 별도 리스크(`data_provenance`)로만 관리한다.
+
+| 모델 | 이전 판정 | 새 판정 | 사유 |
+|---|---|---|---|
+| PP-OCRv5 / v6 ONNX, PP-DocLayout ONNX | ALLOW | **allowed / verification=partial** (benchmark 허용, product 차단) | HF 리포에 LICENSE 파일이 없다. 근거는 카드 메타데이터 `apache-2.0`과 상위 PaddleOCR 리포의 Apache-2.0 LICENSE뿐이다 |
+| Docling heron ONNX | ALLOW | **allowed / partial** | LICENSE 파일이 없고 카드 메타데이터만 있다. 학습 데이터 라이선스는 미확인이다 |
+| PaddleOCR-VL v1 | ALLOW | **allowed / partial** | LICENSE 파일(Apache-2.0)은 확인됐다. 비전 인코더의 초기화 출처가 미확인이다 |
+| Tesseract + tessdata_best | ALLOW (근거 일부가 기억에 의존) | **allowed / verified** | LICENSE 파일 두 개를 직접 확인했다. Windows 바이너리에 번들된 DLL의 라이선스는 미확인이다 (runtime 리스크) |
+| granite-docling-258M | ALLOW | **REVIEW** | Base Model(SigLIP2, Granite-165M) 라이선스 미확인 |
+| DeepSeek-OCR-2 | ALLOW | **REVIEW** | Base Model 미확인 |
+| LightOnOCR-2-1B | ALLOW | **REVIEW** | 코드 라이선스와 Base Model 미확인 |
+| GOT-OCR2.0 | ALLOW | **REVIEW** | 코드 라이선스 미확인 |
+| EasyOCR | ALLOW | **REVIEW** | 가중치 라이선스 미확인 |
+| InternVL3 1B–38B | ALLOW | **REVIEW** | 카드 본문(MIT)과 메타데이터(Apache) 표기가 충돌 |
+| GLM-4.1V-9B | ALLOW | **REVIEW** | Base Model(GLM-4-9B-0414) 라이선스 미확인 |
+| YOLOX | COND | **REVIEW** (가중치) | 가중치에 별도 라이선스 표기가 없다 |
+| DEIM v1 | ALLOW | **REVIEW** (가중치) | 가중치 라이선스가 추정일 뿐이다 |
+| D-FINE | ALLOW | allowed: **HF `ustc-community/dfine-*` 가중치만** | GitHub storage 가중치는 라이선스가 표기되지 않았다 |
+| Qwen3-VL-2B | ALLOW | **allowed / partial** | 카드 메타데이터만 있고 LICENSE 파일이 없다. Qwen3.5-2B는 LICENSE 파일이 있다 |
+
+모델별 리비전, 파일, 용량, 증거는 `configs/models/*.toml`에 있다. 현재 상태는 `docintel models list`로 확인한다.

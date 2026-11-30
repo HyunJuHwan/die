@@ -1,0 +1,44 @@
+# Verified metadata as of 2026-11-30. Edit by hand; keep evidence current.
+model_id = "paddle.layout.pp_doclayout_v3_onnx"
+display_name = "PP-DocLayoutV3 (ONNX)"
+source_repo = "PaddlePaddle/PP-DocLayoutV3_onnx"
+revision = "46bbdf188bb0a772c08aed74882ce7e51a8f1ea6"
+files = ["inference.onnx", "inference.yml"]
+notes = """25 labels incl. vertical_text, seal, inline/display formula."""
+
+[capability]
+tasks = ["layout"]
+supported_region_types = ["paragraph", "title", "heading", "figure", "chart", "table", "formula", "footnote", "header", "footer", "stamp", "caption", "page_number"]
+input_constraints = { size = 800 }
+runtime_requirements = { runtime = "onnxruntime", download_bytes = "130503531" }
+
+[license]
+code_license = "Apache-2.0"
+weights_license = "Apache-2.0 (card metadata)"
+dataset_provenance_status = "undisclosed"
+verified_revision = "46bbdf188bb0a772c08aed74882ce7e51a8f1ea6"
+source_url = "https://huggingface.co/PaddlePaddle/PP-DocLayoutV3_onnx"
+verified_at = 2026-11-30
+commercial_status = "allowed"
+allowed_profiles = ["product", "benchmark"]
+permitted_uses = ["internal_benchmark"]
+
+[license.risk]
+explicit_restriction = "none"
+license_verification = "partial"
+data_provenance = "undisclosed"
+patent_third_party = "unknown"
+project_policy = "needs_review"
+notes = "No LICENSE file in HF repo; evidence is card metadata + upstream PaddleOCR Apache-2.0."
+
+[[license.evidence]]
+component = "weights"
+url = "https://huggingface.co/api/models/PaddlePaddle/PP-DocLayoutV3_onnx"
+quote = "license: apache-2.0"
+retrieved_at = 2026-11-30
+
+[[license.evidence]]
+component = "code"
+url = "https://github.com/PaddlePaddle/PaddleOCR/blob/main/LICENSE"
+quote = "Apache License Version 2.0"
+retrieved_at = 2026-11-30

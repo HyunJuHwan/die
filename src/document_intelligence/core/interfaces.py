@@ -1,4 +1,4 @@
-"""Adapter interfaces and model-license gating.
+"""Adapter interfaces and the license-gated adapter registry.
 
 Core code depends only on these Protocols and on UDR types. Concrete adapters live in
 ``document_intelligence.adapters.*`` and convert third-party outputs into UDR.
@@ -7,58 +7,36 @@ Core code depends only on these Protocols and on UDR types. Concrete adapters li
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from enum import StrEnum
 from typing import Any, Protocol, runtime_checkable
 
+from document_intelligence.core.model_registry import (
+    CommercialStatus,
+    DeploymentProfile,
+    GateDecision,
+    ModelRecord,
+    evaluate_gate,
+)
 from document_intelligence.schemas import Region, ValidationResult
-from document_intelligence.schemas.udr import Document
+from document_intelligence.schemas.udr import Document, RuntimeInfo
 
-
-class CommercialStatus(StrEnum):
-    """License classification (see docs/LICENSE_POLICY.md)."""
-
-    ALLOWED = "allowed"  # permissive code AND weights AND base model
-    CONDITIONAL = "conditional"  # allowed with obligations (e.g. CC BY 4.0 attribution)
-    BENCHMARK_ONLY = "benchmark_only"  # may be run for comparison, never shipped
-    REVIEW = "review"  # unclear; neither shipped nor benchmarked until resolved
-    EXCLUDED = "excluded"
-
-
-class DeploymentProfile(StrEnum):
-    PRODUCT = "product"
-    BENCHMARK = "benchmark"
-
-
-_PROFILE_ALLOWED: dict[DeploymentProfile, frozenset[CommercialStatus]] = {
-    DeploymentProfile.PRODUCT: frozenset({CommercialStatus.ALLOWED, CommercialStatus.CONDITIONAL}),
-    DeploymentProfile.BENCHMARK: frozenset(
-        {CommercialStatus.ALLOWED, CommercialStatus.CONDITIONAL, CommercialStatus.BENCHMARK_ONLY}
-    ),
-}
-
-
-@dataclass(frozen=True)
-class ModelCard:
-    """Minimal, independently-verified license/provenance record for a model."""
-
-    model_id: str
-    version: str
-    code_license: str
-    weights_license: str
-    commercial_status: CommercialStatus
-    base_model: str | None = None
-    base_model_license: str | None = None
-    source_url: str | None = None
-    verified_on: str | None = None  # ISO date of last license verification
-    notes: str = ""
+__all__ = [
+    "AdapterRegistry",
+    "CommercialStatus",
+    "DeploymentProfile",
+    "LayoutDetector",
+    "LicenseGateError",
+    "ModelAdapter",
+    "PageInput",
+    "TextRecognizer",
+    "Verifier",
+]
 
 
 @dataclass
 class PageInput:
     """One page handed to adapters.
 
-    ``image`` is adapter-runtime specific (e.g. an RGB numpy array). Core code treats it
-    as opaque; adapters must document what they accept.
+    ``image`` is adapter-runtime specific (e.g. a PIL image). Core code treats it as opaque.
     """
 
     page_index: int
@@ -72,7 +50,7 @@ class PageInput:
 
 @runtime_checkable
 class ModelAdapter(Protocol):
-    card: ModelCard
+    record: ModelRecord
 
     def load(self) -> None:
         """Load weights lazily. Must be idempotent."""
@@ -81,6 +59,10 @@ class ModelAdapter(Protocol):
 
     @property
     def is_loaded(self) -> bool: ...
+
+    @property
+    def runtime(self) -> RuntimeInfo | None:
+        """What actually executes (after load); None before load."""
 
 
 @runtime_checkable
@@ -103,26 +85,30 @@ class Verifier(Protocol):
 
 
 class LicenseGateError(RuntimeError):
-    pass
+    def __init__(self, name: str, decision: GateDecision) -> None:
+        super().__init__(f"adapter '{name}' blocked for profile '{decision.profile}': "
+                         + "; ".join(decision.reasons))
+        self.decision = decision
 
 
 class AdapterRegistry:
-    """Registry that enforces the product/benchmark separation at registration time."""
+    """Registry enforcing the license gate at registration time (ADR-0003/0008)."""
 
-    def __init__(self, profile: DeploymentProfile) -> None:
+    def __init__(self, profile: DeploymentProfile, use: str = "internal_benchmark") -> None:
         self.profile = profile
+        self.use = use
         self._adapters: dict[str, ModelAdapter] = {}
+        self.decisions: dict[str, GateDecision] = {}
 
-    def register(self, name: str, adapter: ModelAdapter) -> None:
-        status = adapter.card.commercial_status
-        if status not in _PROFILE_ALLOWED[self.profile]:
-            raise LicenseGateError(
-                f"adapter '{name}' ({adapter.card.model_id}) has status '{status}' "
-                f"which is not allowed in profile '{self.profile}'"
-            )
+    def register(self, name: str, adapter: ModelAdapter) -> GateDecision:
+        decision = evaluate_gate(adapter.record, self.profile, self.use)
+        if not decision.allowed:
+            raise LicenseGateError(name, decision)
         if name in self._adapters:
             raise ValueError(f"adapter '{name}' already registered")
         self._adapters[name] = adapter
+        self.decisions[name] = decision
+        return decision
 
     def get(self, name: str) -> ModelAdapter:
         return self._adapters[name]
@@ -130,5 +116,33 @@ class AdapterRegistry:
     def names(self) -> list[str]:
         return sorted(self._adapters)
 
-    def cards(self) -> list[ModelCard]:
-        return [a.card for a in self._adapters.values()]
+
+class ModelSlot:
+    """Keeps at most ``max_loaded`` adapters loaded (default 1, ADR-0002/0007).
+
+    Loading a new adapter unloads the least-recently used one first.
+    """
+
+    def __init__(self, max_loaded: int = 1) -> None:
+        if max_loaded < 1:
+            raise ValueError("max_loaded must be >= 1")
+        self.max_loaded = max_loaded
+        self._lru: list[ModelAdapter] = []
+
+    def acquire(self, adapter: ModelAdapter) -> ModelAdapter:
+        if adapter in self._lru:
+            self._lru.remove(adapter)
+        else:
+            while len(self._lru) >= self.max_loaded:
+                self._lru.pop(0).unload()
+            adapter.load()
+        self._lru.append(adapter)
+        return adapter
+
+    def release_all(self) -> None:
+        while self._lru:
+            self._lru.pop().unload()
+
+    @property
+    def loaded(self) -> list[ModelAdapter]:
+        return list(self._lru)

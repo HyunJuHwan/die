@@ -1,7 +1,7 @@
 # Python
 __pycache__/
 *.py[cod]
-.venv/
+.venv*/
 .mypy_cache/
 .ruff_cache/
 .pytest_cache/
@@ -17,8 +17,8 @@ build/
 .claude/settings.local.json
 
 # Model weights & caches (never commit; see docs/SECURITY.md)
-models/
-weights/
+/models/
+/weights/
 *.safetensors
 *.onnx
 *.pt
@@ -31,7 +31,7 @@ weights/
 *.plan
 
 # Documents & datasets (never commit user/customer documents)
-data/
+/data/
 evaluation/datasets/*/
 !evaluation/datasets/README.md
 *.pdf

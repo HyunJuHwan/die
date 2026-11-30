@@ -1,0 +1,45 @@
+# Verified metadata as of 2026-11-30. Edit by hand; keep evidence current.
+model_id = "tesseract.v5.best"
+display_name = "Tesseract 5 + tessdata_best (kor, eng)"
+source_repo = "tesseract-ocr/tessdata_best"
+revision = "e12c65a915945e4c28e237a9b52bc4a8f39a0cec"
+files = ["kor.traineddata", "eng.traineddata"]
+notes = """"""
+
+[capability]
+tasks = ["text_recognition", "text_detection"]
+supported_languages = ["ko", "en"]
+supported_scripts = ["Hang", "Hani", "Latn"]
+multilingual = true
+runtime_requirements = { runtime = "tesseract>=5", device = "cpu", download_bytes = "27928729" }
+
+[license]
+code_license = "Apache-2.0"
+weights_license = "Apache-2.0 (tessdata_best)"
+dataset_provenance_status = "undisclosed"
+verified_revision = "e12c65a915945e4c28e237a9b52bc4a8f39a0cec"
+source_url = "https://github.com/tesseract-ocr/tessdata_best"
+verified_at = 2026-11-30
+commercial_status = "allowed"
+allowed_profiles = ["product", "benchmark"]
+permitted_uses = ["internal_benchmark"]
+
+[license.risk]
+explicit_restriction = "none"
+license_verification = "verified"
+data_provenance = "undisclosed"
+patent_third_party = "unknown"
+project_policy = "compliant"
+notes = "Windows binary (UB Mannheim installer) bundles third-party DLLs with unverified licenses; installing it is system-level and needs user approval."
+
+[[license.evidence]]
+component = "code"
+url = "https://github.com/tesseract-ocr/tesseract/blob/main/LICENSE"
+quote = "Apache License Version 2.0, January 2004"
+retrieved_at = 2026-11-30
+
+[[license.evidence]]
+component = "weights"
+url = "https://github.com/tesseract-ocr/tessdata_best/blob/main/LICENSE"
+quote = "Apache License Version 2.0"
+retrieved_at = 2026-11-30

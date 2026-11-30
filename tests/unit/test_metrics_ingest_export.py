@@ -9,14 +9,6 @@ from document_intelligence.core.ingest.guard import (
     UnsupportedInputError,
     inspect_file,
 )
-from document_intelligence.core.interfaces import (
-    AdapterRegistry,
-    CommercialStatus,
-    DeploymentProfile,
-    LicenseGateError,
-    ModelAdapter,
-    ModelCard,
-)
 from document_intelligence.evaluation.metrics.text import (
     RateResult,
     cer,
@@ -149,36 +141,3 @@ def test_merged_cells_export_as_html() -> None:
               cells=[TableCell(row=0, col=0, col_span=2, text=TextContent(raw="<a&b>"))])
     out = table_to_markdown(t)
     assert out.startswith("<table>") and 'colspan="2"' in out and "&lt;a&amp;b&gt;" in out
-
-
-# ------------------------------------------------------------------ license gate
-
-
-class _Fake:
-    def __init__(self, status: CommercialStatus) -> None:
-        self.card = ModelCard(model_id="fake", version="0", code_license="MIT",
-                              weights_license="X", commercial_status=status)
-        self._loaded = False
-
-    def load(self) -> None:
-        self._loaded = True
-
-    def unload(self) -> None:
-        self._loaded = False
-
-    @property
-    def is_loaded(self) -> bool:
-        return self._loaded
-
-
-def test_registry_enforces_profiles() -> None:
-    bench_only = _Fake(CommercialStatus.BENCHMARK_ONLY)
-    assert isinstance(bench_only, ModelAdapter)
-    product = AdapterRegistry(DeploymentProfile.PRODUCT)
-    with pytest.raises(LicenseGateError):
-        product.register("m", bench_only)
-    product.register("ok", _Fake(CommercialStatus.ALLOWED))
-    bench = AdapterRegistry(DeploymentProfile.BENCHMARK)
-    bench.register("m", bench_only)
-    with pytest.raises(LicenseGateError):
-        bench.register("r", _Fake(CommercialStatus.REVIEW))

@@ -25,11 +25,14 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-SCHEMA_VERSION = "0.1.0"
+SCHEMA_VERSION = "0.2.0"
+# 0.2.0 (MINOR, additive): ScriptEvidence/LanguageEvidence at document/page/region level,
+# TextSpan.origin, Page.text_source/layout_complexity/analysis, ValidationResult.category,
+# Correction.evidence_ids/accepted, Candidate, TraceStep.runtime.
 
 
 class _Model(BaseModel):
-    model_config = ConfigDict(extra="forbid", validate_assignment=True)
+    model_config = ConfigDict(extra="forbid", validate_assignment=True, protected_namespaces=())
 
 
 # --------------------------------------------------------------------------- enums
@@ -86,6 +89,38 @@ class TextDirection(StrEnum):
     LTR = "ltr"
     RTL = "rtl"
     TTB = "ttb"  # vertical, top-to-bottom
+
+
+class TextSource(StrEnum):
+    """Where a page's text comes from. Independent of layout complexity and of PdfKind."""
+
+    NATIVE = "native"  # trustworthy-looking text layer drawn as visible text
+    OCR_LAYER = "ocr_layer"  # invisible text over an image (prior OCR); not trusted by default
+    IMAGE_ONLY = "image_only"  # no text layer; needs vision
+    MIXED = "mixed"  # some regions native, some image-only
+    EMPTY = "empty"  # nothing to extract (blank page)
+    UNKNOWN = "unknown"
+
+
+class TextOrigin(StrEnum):
+    NATIVE_LAYER = "native_layer"
+    OCR = "ocr"
+    VLM = "vlm"
+    UNKNOWN = "unknown"
+
+
+class FindingCategory(StrEnum):
+    """What a failed/uncertain validation most likely means.
+
+    A failed check is NOT automatically a recognition error: the source document itself
+    may be inconsistent (e.g. a printed total that really is wrong).
+    """
+
+    RECOGNITION_ERROR = "recognition_error"
+    SOURCE_INCONSISTENCY = "source_inconsistency"
+    STRUCTURAL_ERROR = "structural_error"
+    UNSUPPORTED_CONTENT = "unsupported_content"
+    UNCERTAIN = "uncertain"
 
 
 class RelationType(StrEnum):
@@ -211,6 +246,46 @@ class TextContent(_Model):
     direction: TextDirection = TextDirection.LTR
 
 
+EvidenceSource = Literal[
+    "declared",  # supplied by the caller (e.g. languages=["ko","en"]); a hint, not a fact
+    "unicode_ranges",  # computed from code points of already-recognized text
+    "inferred_from_script",  # language guessed from script (e.g. Hang -> ko)
+    "detector",  # a language/script detection model
+    "model_output",  # reported by a recognition model
+]
+
+
+class ScriptEvidence(_Model):
+    """Writing system (ISO 15924), independent of language. E.g. 'Hani' is shared by
+    zh and ja; 'Latn' by en, de, vi..."""
+
+    script: str = Field(pattern=r"^[A-Z][a-z]{3}$")
+    proportion: float | None = Field(default=None, ge=0.0, le=1.0)  # share of letters
+    confidence: Confidence | None = None
+    source: EvidenceSource
+
+
+class LanguageEvidence(_Model):
+    """Language hypothesis (BCP-47). ``und`` = undetermined."""
+
+    language: str = Field(pattern=r"^([a-z]{2,3}|und)(-[A-Za-z0-9]{2,8})*$")
+    script: str | None = Field(default=None, pattern=r"^[A-Z][a-z]{3}$")
+    confidence: Confidence | None = None
+    source: EvidenceSource
+
+
+class RuntimeInfo(_Model):
+    """What actually executed. A requested CUDA EP that fell back to CPU is recorded as
+    ``execution_provider='CPUExecutionProvider'`` with ``fallback=True``."""
+
+    runtime: str  # onnxruntime / torch / tesseract / pdfium ...
+    runtime_version: str | None = None
+    requested_device: str | None = None
+    execution_provider: str | None = None  # actually selected
+    device_name: str | None = None
+    fallback: bool = False
+
+
 # ----------------------------------------------------------------- elements
 
 
@@ -219,6 +294,7 @@ class TextSpan(_Model):
     text: TextContent
     bbox: BoundingBox | None = None
     confidence: Confidence | None = None
+    origin: TextOrigin = TextOrigin.UNKNOWN
     provenance: Provenance
 
 
@@ -229,7 +305,10 @@ class Region(_Model):
     bbox: BoundingBox
     confidence: Confidence | None = None
     spans: list[TextSpan] = Field(default_factory=list)
-    language: str | None = None
+    language: str | None = None  # primary language (BCP-47), if determined
+    languages: list[LanguageEvidence] = Field(default_factory=list)  # mixed/candidates
+    scripts: list[ScriptEvidence] = Field(default_factory=list)
+    direction: TextDirection | None = None
     reading_order: int | None = Field(default=None, ge=0)
     heading_level: int | None = Field(default=None, ge=1, le=9)
     status: ElementStatus = ElementStatus.OK
@@ -318,12 +397,17 @@ class ValidationResult(_Model):
     validator: str
     target_ids: list[str]
     status: ValidationStatus
+    category: FindingCategory | None = None
     message: str = ""
     details: dict[str, Any] = Field(default_factory=dict)
 
 
 class Correction(_Model):
-    """A change made by the verification engine. Original is always preserved."""
+    """A change made by the verification engine. Original is always preserved.
+
+    ``evidence_ids`` must reference the source regions/spans grounding the new value;
+    a correction without evidence is never ``accepted``.
+    """
 
     target_id: str
     field: str
@@ -332,6 +416,27 @@ class Correction(_Model):
     reason: str
     validator: str | None = None
     step_id: str | None = None
+    evidence_ids: list[str] = Field(default_factory=list)
+    accepted: bool = False
+
+    @model_validator(mode="after")
+    def _accepted_requires_evidence(self) -> Correction:
+        if self.accepted and not self.evidence_ids:
+            raise ValueError("an accepted correction requires evidence_ids")
+        return self
+
+
+class Candidate(_Model):
+    """An alternative result kept when re-processing could not prove an improvement."""
+
+    target_id: str
+    field: str
+    value: Any
+    producer: str
+    model_id: str | None = None
+    step_id: str | None = None
+    evidence_ids: list[str] = Field(default_factory=list)
+    metrics: dict[str, float] = Field(default_factory=dict)
 
 
 class TraceStep(_Model):
@@ -345,6 +450,7 @@ class TraceStep(_Model):
     decision: str | None = None
     reason: str | None = None
     model_id: str | None = None
+    runtime: RuntimeInfo | None = None
     outcome: Literal["ok", "error", "skipped", "uncertain"] = "ok"
     details: dict[str, Any] = Field(default_factory=dict)
 
@@ -366,7 +472,12 @@ class Page(_Model):
     height_pt: float = Field(gt=0)
     rotation: Literal[0, 90, 180, 270] = 0
     has_text_layer: bool | None = None
+    text_source: TextSource = TextSource.UNKNOWN
+    layout_complexity: float | None = Field(default=None, ge=0.0, le=1.0)
+    analysis: dict[str, Any] = Field(default_factory=dict)  # page-analyzer features/decision
     image_quality: dict[str, float] = Field(default_factory=dict)  # e.g. blur, contrast
+    languages: list[LanguageEvidence] = Field(default_factory=list)
+    scripts: list[ScriptEvidence] = Field(default_factory=list)
     regions: list[Region] = Field(default_factory=list)
 
 
@@ -384,6 +495,8 @@ class Document(_Model):
     schema_version: str = SCHEMA_VERSION
     id: str
     source: SourceInfo
+    languages: list[LanguageEvidence] = Field(default_factory=list)
+    scripts: list[ScriptEvidence] = Field(default_factory=list)
     pages: list[Page] = Field(default_factory=list)
     tables: list[Table] = Field(default_factory=list)
     figures: list[Figure] = Field(default_factory=list)
@@ -392,6 +505,7 @@ class Document(_Model):
     relationships: list[Relationship] = Field(default_factory=list)
     validations: list[ValidationResult] = Field(default_factory=list)
     corrections: list[Correction] = Field(default_factory=list)
+    candidates: list[Candidate] = Field(default_factory=list)
     trace: ProcessingTrace | None = None
 
     @model_validator(mode="after")

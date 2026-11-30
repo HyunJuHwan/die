@@ -1,6 +1,6 @@
 [project]
 name = "document-intelligence"
-version = "0.0.1"
+version = "0.1.0"
 description = "Multilingual Document Intelligence Engine (core, adapters, evaluation harness)"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -8,14 +8,30 @@ license = { text = "Proprietary" }
 # Core runtime dependencies are intentionally minimal. Every dependency must be
 # recorded in docs/LICENSE_INVENTORY.md before it is added here.
 dependencies = [
-    "pydantic>=2.9,<3",
+    "pydantic>=2.9,<3",   # MIT
+    "pypdfium2>=5.0,<6",  # BSD-3 / Apache-2.0 (+ PDFium BSD-3/Apache-2.0)
+    "pillow>=11",         # MIT-CMU (HPND)
 ]
 
 [project.optional-dependencies]
-# Phase 1 adapter extras (not installed by default; see docs/ROADMAP.md).
-pdf = [
-    "pypdfium2>=4.30",
+# ML runtime extras live in the separate ML environment (.venv-ml, ADR-0007).
+onnx-cpu = ["onnxruntime>=1.20", "onnx>=1.17"]          # MIT / Apache-2.0
+onnx-gpu = ["onnxruntime-gpu>=1.20", "onnx>=1.17"]  # MIT / Apache-2.0
+torch = [
+    "torch>=2.6",                                   # BSD-3
+    "transformers>=4.57",                           # Apache-2.0
+    "safetensors>=0.4",                             # Apache-2.0
 ]
+perf = [
+    "psutil>=6",                                    # BSD-3
+    "nvidia-ml-py>=12",                             # BSD-3
+]
+vision = [
+    "numpy>=2",                                     # BSD-3
+    "opencv-python-headless>=4.10",                 # Apache-2.0 (+ bundled FFmpeg LGPL-2.1)
+]
+synth = ["reportlab>=4"]                            # BSD-3 (synthetic test documents)
+ml = ["document-intelligence[onnx-gpu,torch,perf,vision,synth]"]
 
 [project.scripts]
 docintel = "document_intelligence.cli.main:main"
@@ -25,7 +41,22 @@ dev = [
     "pytest>=8.3",
     "ruff>=0.8",
     "mypy>=1.13",
+    "reportlab>=4",      # unit-test PDF fixtures
+    "apted>=1.0.3",      # MIT; TEDS parity tests only (not shipped)
+    "pycocotools>=2.0.8",  # BSD; mAP parity tests only (not shipped)
+    "numpy>=2",
 ]
+
+[tool.uv]
+conflicts = [[{ extra = "onnx-cpu" }, { extra = "onnx-gpu" }]]
+
+[[tool.uv.index]]
+name = "pytorch-cu132"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu132", marker = "sys_platform == 'win32' or sys_platform == 'linux'" }]
 
 [build-system]
 requires = ["hatchling>=1.25"]
@@ -38,13 +69,15 @@ packages = ["src/document_intelligence"]
 line-length = 100
 target-version = "py311"
 src = ["src", "tests"]
+extend-exclude = ["benchmarks/third_party"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "RUF", "S"]
 ignore = ["RUF001", "RUF002", "RUF003"]  # allow Korean/fullwidth chars in strings & comments
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101"]
+"tests/**" = ["S101", "S603"]
+"scripts/**" = ["S603", "S607"]
 
 [tool.mypy]
 python_version = "3.11"
@@ -53,9 +86,17 @@ plugins = ["pydantic.mypy"]
 mypy_path = "src"
 packages = ["document_intelligence"]
 
+[[tool.mypy.overrides]]
+module = ["pypdfium2.*", "reportlab.*", "onnxruntime.*", "pynvml.*", "psutil.*", "cv2.*",
+          "apted.*", "pycocotools.*", "torch.*", "onnx.*", "numpy.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra --strict-markers"
+addopts = "-ra --strict-markers -m 'not slow and not gpu and not network and not model'"
 markers = [
-    "slow: tests that load real models (never run by default)",
+    "slow: long-running tests",
+    "gpu: requires a working CUDA GPU",
+    "network: requires network access",
+    "model: requires downloaded model weights",
 ]
