@@ -1,0 +1,61 @@
+[project]
+name = "document-intelligence"
+version = "0.0.1"
+description = "Multilingual Document Intelligence Engine (core, adapters, evaluation harness)"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Proprietary" }
+# Core runtime dependencies are intentionally minimal. Every dependency must be
+# recorded in docs/LICENSE_INVENTORY.md before it is added here.
+dependencies = [
+    "pydantic>=2.9,<3",
+]
+
+[project.optional-dependencies]
+# Phase 1 adapter extras (not installed by default; see docs/ROADMAP.md).
+pdf = [
+    "pypdfium2>=4.30",
+]
+
+[project.scripts]
+docintel = "document_intelligence.cli.main:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "ruff>=0.8",
+    "mypy>=1.13",
+]
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/document_intelligence"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "RUF", "S"]
+ignore = ["RUF001", "RUF002", "RUF003"]  # allow Korean/fullwidth chars in strings & comments
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+plugins = ["pydantic.mypy"]
+mypy_path = "src"
+packages = ["document_intelligence"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "slow: tests that load real models (never run by default)",
+]

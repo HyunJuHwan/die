@@ -1,0 +1,57 @@
+# Development
+
+## 1. 실제 개발 환경 (2026-11-27 실측)
+
+| 항목 | 값 |
+|---|---|
+| OS | Windows 11 Pro 10.0.26200 |
+| CPU | Intel Core i7-14700F |
+| RAM | 15.8 GB |
+| GPU | NVIDIA GeForce RTX 3050 8GB (driver 610.88) |
+| Python | 3.13.17 (python.org) |
+| 패키지 관리 | uv 0.13.10 (`pip install --user uv`로 설치) |
+| Git | 2.56.1 |
+
+명세는 Apple Silicon M5 48GB를 가정하지만 **현재 환경은 다르다**. 이 차이에 대한 결정은 ADR-0002에 있다.
+
+- Apple Silicon 지원은 Runtime Adapter(CoreML EP / MPS / MLX) 계층에서 따로 다룬다.
+- CUDA나 TensorRT는 macOS에서 동작한다고 가정하지 않는다.
+- 반대로 이 Windows 환경에서는 vLLM을 쓸 수 없다.
+
+## 2. 설정
+
+```powershell
+python -m pip install --user uv
+# PATH: %APPDATA%\Python\Python313\Scripts
+uv sync                      # .venv 생성 + dev 그룹 설치 (uv.lock으로 버전 고정)
+uv run pytest                # 단위 테스트
+uv run ruff check .          # 린트
+uv run mypy                  # strict 타입 검사
+uv run python scripts/license_audit.py   # 설치된 배포판 라이선스 스캔
+```
+
+- Python 지원 범위는 `>=3.11`이고, 개발은 3.13에서 한다.
+  - 무거운 Adapter 의존성(torch, onnxruntime, transformers)은 PyPI 기준으로 cp313 Windows 휠이 있다.
+  - Paddle 런타임은 product 경로에서 쓰지 않는다 (ADR-0002).
+- 무거운 의존성은 `[project.optional-dependencies]` extras로 분리한다. 기본 설치는 pydantic만 포함한다.
+- 벤치마크 전용 서드파티 시스템(Docling E2E, MinerU, Marker 등)은 **별도 가상환경**에서 실행한다. product 환경과 의존성을 섞지 않는다.
+
+## 3. 규칙 (요약)
+
+전체 규칙은 CLAUDE.md에 있다.
+
+- 모든 코드에 타입 힌트를 단다. mypy strict가 통과해야 한다.
+- Core는 Adapter와 외부 ML 라이브러리를 import하지 않는다 (ARCHITECTURE.md §2).
+- 외부 결과는 반드시 UDR로 변환한다.
+- 의존성을 추가할 때 같은 PR에서 LICENSE_INVENTORY.md를 갱신한다.
+- 대형 모델 다운로드, GPU 비용이 드는 작업, 외부 전송은 사전 승인을 받는다.
+- 테스트를 실행하지 않은 상태로 "성공"이라고 보고하지 않는다. Mock 결과를 실제 성능으로 보고하지 않는다.
+- 커밋하지 않는 것: 가중치, 문서 샘플, 데이터셋, `.env`.
+
+## 4. 테스트 구성
+
+| 위치 | 내용 |
+|---|---|
+| `tests/unit/` | 순수 로직. 모델이 필요 없고 빠르다 |
+| `tests/integration/` (Phase 1) | 실제 Adapter. `@pytest.mark.slow`를 붙여 기본 실행에서 제외한다 |
+| `tests/regression/` (Phase 1) | 고정 픽스처의 UDR 스냅샷 비교 |
