@@ -182,3 +182,47 @@ docs/, docs/adr/            문서·ADR
 - 평가 지표 **코드**는 import와 테스트를 위해 `src/document_intelligence/evaluation/`에 둔다.
 - 데이터 manifest와 리포트는 최상위 `evaluation/`에 둔다.
 - 명세 §11의 구조와 다르며, 이 선택은 ADR-0001에 기록했다.
+
+## 6. 2026-11-30 갱신 (Phase 0 Correction, M1–M3)
+
+이 절은 §1 계층도와 §5 저장소 구조를 갱신한다. §2 의존 규칙에 계층이 추가됐다.
+
+```
+Input ─▶ guard ✅ ─▶ PDFium reader ✅ ─▶ Page Analyzer ✅ ─┬─ native_fast_path ─▶ native regions ✅ ──────┐
+                    (image loader ✅)                      ├─ native_plus_layout ─▶ [Layout 🧩 M4] + native text
+                                                          ├─ hybrid ─▶ native text + [OCR/VLM 🧩 M4/M5]
+                                                          └─ vision ─▶ [Layout + Router + OCR/VLM 🧩]
+                     Language Router ✅ (script/hint → 모델 후보)   ×   Model Router ✅ (영역 유형 → 경로)
+                                        Capability Registry + License Gate v2 ✅ (configs/models)
+                                                          ▼
+                       Verification ✅ (categories, grounded resolution) ─▶ UDR 0.2.0 ✅ ─▶ Exporters ✅
+Evaluation Harness ✅: synthetic generator, manifests, CER/WER/mAP/TEDS/RO/fields, resources, report, regression gate
+```
+
+### 6.1 계층과 의존 규칙
+
+규칙은 `tests/unit/test_architecture_rules.py`가 자동으로 강제한다.
+
+| 패키지 | 역할 | 의존 가능 대상 |
+|---|---|---|
+| `schemas/` | UDR, 스냅샷, 호환성 검사 | 표준 라이브러리, pydantic |
+| `core/` | 순수 로직: guard, page_analyzer, language, routing, verification, model_registry, interfaces | `schemas`. **ML·이미징 라이브러리(pypdfium2, PIL 포함) import 금지** |
+| `adapters/` | 외부 라이브러리를 UDR로 변환 (`native/pdfium_reader`, `native/image_reader`, M4 이후 ocr/layout/vlm) | `core`, `schemas`, 해당 외부 라이브러리 |
+| `runtime/` | ONNX 세션(실제 선택된 EP 보고), doctor, 프로세스 격리 | ML 런타임 import 가능. 단 **함수 내부 lazy import만** 허용 |
+| `pipeline/` | 구성요소 조립 (`native.parse_native`) | `adapters`, `core`, `runtime` |
+| `evaluation/` | GT, 데이터셋, 생성기, 지표, harness, 리포트 | 모두 |
+| `cli/`, `devtools/` | CLI, 라이선스 감사 | 모두 |
+
+- ML 런타임(torch, onnxruntime, onnx, numpy, cv2 등)은 패키지 어디에서도 모듈 최상위에서 import하지 않는다. 그래서 core 환경에서도 패키지 전체를 import할 수 있다.
+- `benchmarks`, PyMuPDF, ultralytics, pdf2image, `distance`는 패키지 전체에서 import를 금지한다.
+
+### 6.2 환경
+
+ADR-0007.
+
+| 환경 | Python | 내용 | 용도 |
+|---|---|---|---|
+| `.venv` | 3.13 | core 의존성 + dev 도구 | 단위 테스트, 린트, 타입 검사 |
+| `.venv-ml` | 3.12 | `ml` extra (torch cu132, ORT GPU 등) | GPU, 모델 작업 |
+
+두 환경은 같은 `uv.lock`을 공유한다.

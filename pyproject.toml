@@ -76,7 +76,8 @@ select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "RUF", "S"]
 ignore = ["RUF001", "RUF002", "RUF003"]  # allow Korean/fullwidth chars in strings & comments
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "S603"]
+"tests/**" = ["S101", "S603", "S311"]
+"src/document_intelligence/evaluation/synth/**" = ["S311", "E501"]  # non-crypto RNG; word lists
 "scripts/**" = ["S603", "S607"]
 
 [tool.mypy]

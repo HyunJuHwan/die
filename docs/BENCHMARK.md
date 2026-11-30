@@ -95,3 +95,22 @@ docintel bench compare --base <run_id> --head <run_id>    # regression gate
 | P-D (CPU 참고) | Tesseract kor + Docling heron |
 
 - 1차 대상: KDoc-OCRBench-V2와 DocLayNet test의 샘플 하위셋(규모는 승인 후 결정)과 자체 세트 50페이지.
+
+## 8. 구현 현황 (2026-11-30, Milestone 3)
+
+| 구성요소 | 상태 | 검증 |
+|---|---|---|
+| CER/WER/EM (음절·자모) | ✅ | 단위 테스트 |
+| mAP50, mAP50:95 (COCO bbox, area all, maxDets 100) | ✅ 자체 구현 | **pycocotools와 parity** (무작위 8케이스, 1e-6 이내) |
+| TEDS / TEDS-S | ✅ 자체 구현 (Zhang–Shasha) | 수기 계산 케이스, **apted와 트리 편집 거리 parity** (무작위 15케이스) |
+| Reading order (edit score, Kendall τ, block match) | ✅ | 단위 테스트 |
+| Field EM / P / R / F1 | ✅ | 단위 테스트 |
+| Latency P50/P95/P99, pages/s, cold start(새 프로세스), model load | ✅ | percentile은 numpy와 parity |
+| Peak RAM (working set 샘플링), Peak VRAM (NVML 장치 사용량 증가분, 측정 방식 기록) | ✅ | WDDM 환경에서는 프로세스별 VRAM을 알 수 없어 장치 증가분으로 측정함 |
+| Failure rate, 실패 문서를 평균에 포함 | ✅ | 테스트 (`test_benchmark_harness`) |
+| 합성 smoke 데이터셋 (12종 × 2, tuning/eval 분리, 바이트 결정적, GT bbox 잉크 정합 검증) | ✅ | 테스트 |
+| 공개 데이터셋 manifest (KDoc / DocLayNet / PubTabNet) | ✅ 메타데이터만 | 다운로드는 M4 |
+| Multi-model region 기록 + DocRouter 레이블 유도 | ✅ 스키마·로직 | 실제 데이터 수집은 M4 이후 |
+| CLI: `benchmark run/report`, `regression check`, `dataset build-smoke/verify` | ✅ | 통합 실행 |
+
+현재 실측값은 B0(Native) 1개 시스템의 **합성 smoke** 결과뿐이다. 수치는 `docs/CHECKPOINT_PHASE1_M3.md`와 `evaluation/reports/`에 있다.

@@ -55,3 +55,21 @@ uv run python scripts/license_audit.py   # 설치된 배포판 라이선스 스�
 | `tests/unit/` | 순수 로직. 모델이 필요 없고 빠르다 |
 | `tests/integration/` (Phase 1) | 실제 Adapter. `@pytest.mark.slow`를 붙여 기본 실행에서 제외한다 |
 | `tests/regression/` (Phase 1) | 고정 픽스처의 UDR 스냅샷 비교 |
+
+## 5. 2026-11-30 갱신: 환경 2개 (ADR-0007)
+
+```powershell
+uv sync                                                       # .venv: Py 3.13, core + dev
+$env:UV_PROJECT_ENVIRONMENT=".venv-ml"; uv sync --python 3.12 --extra ml
+Remove-Item Env:UV_PROJECT_ENVIRONMENT
+.venv-ml\Scripts\docintel doctor                              # 실제 CUDA smoke test
+uv run python scripts/fetch_assets.py                         # 고정된 폰트(해시 검증)
+uv run docintel dataset build-smoke ; uv run docintel dataset verify smoke
+.venv-ml\Scripts\docintel benchmark run --systems native --split all
+.venv-ml\Scripts\docintel benchmark report
+.venv-ml\Scripts\docintel regression check --base <run_id> --head latest
+uv run python scripts/check_wheel.py
+```
+
+- pytest marker: `gpu`, `model`, `network`, `slow`은 기본 실행에서 제외된다. 필요할 때 `-m gpu` 등으로 지정해 실행한다.
+- Windows에서 이 셸은 cp949 콘솔이다. 한글이 깨져 보이면 `PYTHONIOENCODING=utf-8`을 설정한다. 파일 자체는 모두 UTF-8이다.

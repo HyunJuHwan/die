@@ -114,3 +114,40 @@
 | PubTabNet TEDS 원본 | Apache-2.0이지만 GPL `distance`를 import | 그대로는 EXCL. apted와 rapidfuzz로 재구현 |
 | GriTS (microsoft/table-transformer) | MIT (리포 아카이브됨) | ALLOW (vendoring, 저작권 고지 유지) |
 | OmniDocBench 평가 코드 | Apache-2.0 | ALLOW (의존성은 별도 확인 필요) |
+
+## G. 2026-11-30 갱신
+
+### G.1 추가 의존성
+
+`docintel license audit` 실측 결과: core 25개, ML 63개 배포판, 플래그 0건.
+
+| 패키지 | 라이선스 | 범위 | 판정 | 비고 |
+|---|---|---|---|---|
+| pypdfium2 5.15.2 | BSD-3 / Apache-2.0 (PDFium 포함) | **core runtime** | ALLOW | 제3자 고지 필요 |
+| Pillow 13.0.0 | MIT-CMU | **core runtime** | ALLOW | |
+| reportlab 5.1.2 | BSD | dev / `synth` extra | ALLOW | 합성 문서 생성기 전용 |
+| apted 1.0.3 | MIT | dev 전용 | ALLOW | TEDS parity 테스트 전용, 배포하지 않음 |
+| pycocotools 2.0.11 | BSD | dev 전용 | ALLOW | mAP parity 테스트 전용, 배포하지 않음 |
+| numpy 2.5.5 | BSD-3 | dev / `vision` extra | ALLOW | |
+| onnx 1.23.2 | Apache-2.0 | `onnx-*` extra | ALLOW | |
+| onnxruntime-gpu 1.32.0 | MIT | `onnx-gpu` extra | ALLOW | |
+| torch 2.15.0+cu132 | BSD-3 외 번들 컴포넌트 (Apache, MIT, BSL, Zlib 등) | `torch` extra | **COND** | **Windows CUDA wheel은 NVIDIA CUDA/cuDNN 런타임 DLL을 내장한다.** NVIDIA 라이선스를 따르며, 재배포는 Phase 5 패키징 검토 대상이다. 패키지 메타데이터에는 NVIDIA 항목이 나타나지 않는다 |
+| transformers 5.24.1, safetensors 0.8.0, tokenizers | Apache-2.0 | `torch` extra | ALLOW | |
+| opencv-python-headless 5.1.0.95 | Apache-2.0 (+ FFmpeg LGPL 번들) | `vision` extra | COND | 기존 판정 유지 |
+| psutil, nvidia-ml-py | BSD-3 | `perf` extra | ALLOW | |
+
+### G.2 비모델 자산
+
+자산 목록은 `configs/assets.lock.json`에 있다.
+
+| 자산 | 라이선스 | 근거 | 사용 |
+|---|---|---|---|
+| NanumGothic Regular/Bold (google/fonts @1c96438) | SIL OFL 1.1 | OFL.txt 원문을 함께 보관. "NanumGothic"은 예약 폰트명이다 | 합성 문서 렌더링 전용. 제품에 포함하지 않으며 폰트를 수정하지 않음 |
+
+### G.3 모델 레코드
+
+모델별 증거, 리비전, 용량은 `configs/models/*.toml`(ADR-0008)이 원본이다. 이 문서 §D의 판정은 MODEL_COMPARISON §6의 재검토 결과로 갱신됐다.
+
+### G.4 데이터셋 manifest
+
+각 데이터셋의 manifest는 `evaluation/datasets/<name>/manifest.json`에 있다. `smoke`는 생성 데이터(internal)다. `kdoc_ocrbench_v2`(COND), `doclaynet_v12_test`(ALLOW), `pubtabnet_val`(REVIEW, 소스 미정)은 메타데이터만 등록했고 아직 다운로드하지 않았다.

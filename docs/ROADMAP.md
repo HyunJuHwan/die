@@ -53,3 +53,16 @@
 ## Phase 3–5
 
 명세 §15를 따른다. Phase 3 진입 조건은 Phase 2 실측에서 DocRouter·DocLayout 학습이 필요하다는 근거가 확인되는 것이다.
+
+## Phase 1 진행 현황 (2026-11-30)
+
+| Milestone | 상태 | 비고 |
+|---|---|---|
+| M1 Foundation Correction | ✅ | ADR-0007~0010. Runtime 실측 완료, License Gate v2, Capability Registry, Git 체크포인트 |
+| M2 Document Input | ✅ | PDF/이미지 loader, Page Analyzer, Native Fast Path, 좌표 변환 검증, 입력 제한, 격리 실행과 timeout |
+| M3 Benchmark Infrastructure | ✅ | 합성 생성기, manifest, 지표(parity 검증), harness, 자원 측정, 리포트, Regression Gate |
+| M4 Fast OCR & Layout | ⏭ 다음 | 순서: PP-OCRv5 ONNX(det + ko/en rec) → Docling heron → PP-DocLayoutV3. Tesseract는 시스템 설치 승인 후 진행 |
+| M5 Local VLM | ⏭ | PaddleOCR-VL v1 (transformers ≥5.0 네이티브, bf16). 가용 VRAM 약 5.3GB 기준으로 실측 |
+| M6 Minimal E2E | ⏭ | |
+
+P1-01~P1-03, P1-11~P1-13, P1-18은 완료했다(원래 작업 분해 기준). P1-04(모델 lock)는 `configs/models/*.toml`로 대체했다.

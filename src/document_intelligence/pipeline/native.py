@@ -78,8 +78,11 @@ def _regions_from_lines(content: PageContent, page_index: int, step_id: str,
     regions: list[Region] = []
     visible_lines = [ln for ln in content.lines if any(c.visible for c in ln.chars)]
     paras = _group_paragraphs(visible_lines)
-    # geometric reading order (top-to-bottom, then left-to-right) for single-column pages
-    paras.sort(key=lambda p: (round(p[0].bbox.y0, 3), p[0].bbox.x0))
+    if content.features.column_estimate <= 1:
+        # single column: geometric order (top-to-bottom, then left-to-right)
+        paras.sort(key=lambda p: (round(p[0].bbox.y0, 3), p[0].bbox.x0))
+    # multi-column: keep content-stream order (usually column order). This is a heuristic
+    # until a layout model provides reading order (page is flagged layout_pending).
     for k, para in enumerate(paras):
         rid = f"p{page_index}-r{k}"
         spans = [

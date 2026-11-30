@@ -6,18 +6,22 @@ Instructions for Claude Code. Read these first. Full context lives in `docs/` (s
 
 This is a commercial, closed-source, multilingual (ko/en first) Document Intelligence Engine. It is a core engine, CLI, model adapters and an evaluation harness, written in Python. It is not a wrapper around one OCR tool or LLM API.
 
-Current phase: see docs/ROADMAP.md. Phase 0 is done. **Phase 1 needs user approval before it starts.**
+Current phase: Phase 1. Milestones 1–3 done (checkpoint docs/CHECKPOINT_PHASE1_M3.md); next is Milestone 4 (OCR/layout adapters). Download budget and status: docs/DOWNLOAD_LEDGER.md.
 
 ## Commands
 
 ```powershell
 $env:Path = "$env:APPDATA\Python\Python313\Scripts;$env:Path"   # uv on PATH (Windows)
-uv sync
-uv run pytest          # must pass before reporting success
+uv sync                                   # core env .venv (Py 3.13)
+$env:UV_PROJECT_ENVIRONMENT=".venv-ml"; uv sync --python 3.12 --extra ml   # ML env (ADR-0007)
+uv run pytest          # must pass before reporting success (both envs)
 uv run ruff check .
 uv run mypy            # strict
-uv run python scripts/license_audit.py
-uv run docintel --help
+uv run docintel license audit
+uv run python scripts/check_wheel.py      # product wheel isolation
+.venv-ml\Scripts\docintel doctor          # real GPU smoke tests
+uv run python scripts/fetch_assets.py; uv run docintel dataset build-smoke
+.venv-ml\Scripts\docintel benchmark run --systems native --split all; ... benchmark report
 ```
 
 ## Hard rules

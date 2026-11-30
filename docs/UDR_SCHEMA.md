@@ -63,3 +63,18 @@ Document
 - `Region` 계층(중첩 region, 예: list → list_item)을 `parent_of` 관계로만 표현할지, `children` 필드를 둘지 결정해야 한다. 현재는 관계로만 표현한다.
 - `SemanticField` 스키마를 도메인별(인보이스 등)로 템플릿화할지 결정해야 한다.
 - 이미지 크롭 등 대용량 바이너리는 UDR에 넣지 않고 외부 artifact 참조로 둘지 정해야 한다. 기본안은 참조 방식이다.
+
+## 6. v0.2.0 변경 (2026-11-30, MINOR / additive)
+
+- 스냅샷: `src/document_intelligence/schemas/snapshots/udr-{0.1.0,0.2.0}.schema.json`
+- 호환성 검사 결과: breaking 0건, additive 23건. `tests/unit/test_schema_compat.py`가 매 실행마다 검사한다.
+
+| 추가 항목 | 목적 |
+|---|---|
+| `ScriptEvidence`, `LanguageEvidence` (Document / Page / Region의 `scripts[]`, `languages[]`), `Region.direction` | 다국어 지원. Script와 Language를 분리하고, 근거 출처(`source`)를 기록한다 (ADR-0009) |
+| `TextSpan.origin` (native_layer / ocr / vlm) | 텍스트 출처를 추적하고 중복 추출을 방지한다. 검증 실패 범주를 분류하는 근거로도 쓴다 |
+| `Page.text_source`, `Page.layout_complexity`, `Page.analysis` | Page Analyzer 결과. 텍스트 출처와 레이아웃 복잡도를 독립 축으로 표현한다 (ADR-0010) |
+| `ValidationResult.category` (`FindingCategory`) | recognition_error / source_inconsistency / structural_error / unsupported_content / uncertain |
+| `Correction.evidence_ids`, `Correction.accepted` | 근거가 없으면 수정 결과를 채택(accept)할 수 없다 (validator로 강제) |
+| `Candidate`, `Document.candidates` | 개선이 입증되지 않은 재처리 결과를 보존한다 |
+| `RuntimeInfo`, `TraceStep.runtime` | 실제로 선택된 Execution Provider와 fallback 여부를 기록한다 |
