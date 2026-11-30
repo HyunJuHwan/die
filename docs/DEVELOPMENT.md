@@ -73,3 +73,14 @@ uv run python scripts/check_wheel.py
 
 - pytest marker: `gpu`, `model`, `network`, `slow`은 기본 실행에서 제외된다. 필요할 때 `-m gpu` 등으로 지정해 실행한다.
 - Windows에서 이 셸은 cp949 콘솔이다. 한글이 깨져 보이면 `PYTHONIOENCODING=utf-8`을 설정한다. 파일 자체는 모두 UTF-8이다.
+
+## 6. Git · 커밋 규칙
+
+- **줄바꿈**: 텍스트 파일은 LF로 고정한다(`.gitattributes`). Windows 전용 스크립트(`.bat`, `.cmd`, `.ps1`)만 CRLF다. 편집기 설정은 `.editorconfig`에 있다(UTF-8, LF, 들여쓰기 4칸, Python 줄 길이 100).
+- **stage는 내 파일만**: `git add -A`, `git add .`, `git commit -a` 대신 바꾼 파일을 골라 stage하고, 커밋 전에 `git diff --cached`로 내용을 확인한다. 특히 비밀값(`.env`, 키, 토큰), 가중치, 문서 샘플, 데이터셋이 섞이지 않았는지 본다.
+- **커밋 전 확인**: `uv run pytest`, `uv run ruff check .`, `uv run mypy`가 통과한 상태에서 커밋한다.
+- **커밋 메시지**: 한국어로 쓴다. 형식은 `<영역> · <영역>: <무엇을 — 왜 · 세부>`이다.
+  - 영역: `core` · `schemas` · `adapters` · `runtime` · `pipeline` · `eval` · `cli` · `scripts` · `configs` · `tests` · `docs` · `repo`(`.gitignore`, `.gitattributes`, `.editorconfig`, `pyproject.toml` 같은 저장소 설정)
+  - 예: `adapters · docs: PP-OCRv5 검출 후처리를 직접 구현한다 — R-OCR-1, DB 확률 맵 → 폴리곤 · unclip`
+  - 큰 기존 파일을 바꾸면 이유를 메시지 본문에 적는다 (CLAUDE.md Conventions).
+- **AI 에이전트**: 커밋과 push는 사람이 요청할 때만 한다.

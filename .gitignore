@@ -1,7 +1,25 @@
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# IDE / Editor
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Logs / temp
+*.log
+logs/
+*.tmp
+*.bak
+
 # Python
 __pycache__/
 *.py[cod]
 .venv*/
+venv/
 .mypy_cache/
 .ruff_cache/
 .pytest_cache/
@@ -12,9 +30,13 @@ build/
 # Secrets
 .env
 .env.*
+!.env.example
 *.pem
 *.key
+# Claude Code: 공용 설정(.claude/settings.json, agents/)만 커밋한다.
+# 개인 설정과 세션이 만드는 작업 트리는 커밋하지 않는다.
 .claude/settings.local.json
+.claude/worktrees/
 
 # Model weights & caches (never commit; see docs/SECURITY.md)
 /models/
