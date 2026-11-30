@@ -1,8 +1,9 @@
 # Document Intelligence Engine
 
-Multilingual (Korean/English first) Document Intelligence Engine. It is built only on
-commercially licensable open-source components, and it is a core engine plus SDK, not a
-wrapper around a single OCR tool or LLM API.
+Multilingual (Korean/English first) Document Intelligence Engine: a long-term R&D project in
+OCR core algorithms, document AI models and native inference. It depends only on
+permissively licensed components, and it is a core engine plus SDK, not a wrapper around a
+single OCR tool or LLM API. See ADR-0011 for the project's goals.
 
 > **Status: Phase 1, Milestones 1–3 done** (see `docs/CHECKPOINT_PHASE1_M3.md`).
 > - Works today: PDF and image input with security guards, Page Analyzer with the native PDF fast
@@ -44,9 +45,11 @@ ML environment and benchmarking: see docs/DEVELOPMENT.md §5.
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Environment, tooling, conventions |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Phases & Phase 1 work breakdown |
 | [docs/DOWNLOAD_LEDGER.md](docs/DOWNLOAD_LEDGER.md) | Download budget tracking |
+| [docs/research/](docs/research/) | Research notes and learning documents (template + index) |
 | [docs/adr/](docs/adr/) | Architecture Decision Records |
 
 ## License
 
-Proprietary. Third-party components are tracked in
+**Not yet licensed.** The project license and what will be published have not been decided
+(ADR-0011). Until then, no rights are granted. Third-party components are tracked in
 [docs/LICENSE_INVENTORY.md](docs/LICENSE_INVENTORY.md).

@@ -66,3 +66,38 @@
 | M6 Minimal E2E | ⏭ | |
 
 P1-01~P1-03, P1-11~P1-13, P1-18은 완료했다(원래 작업 분해 기준). P1-04(모델 lock)는 `configs/models/*.toml`로 대체했다.
+
+## 연구 트랙 추가 (2026-11-30, ADR-0011)
+
+Phase 1–5 구조는 유지한다. 그 위에 두 연구 트랙을 병행한다. 트랙의 각 항목은 **구현 + 실측 + 연구 노트**를 산출물로 한다.
+
+### R-OCR: OCR Core Research
+
+| 단계 | 내용 | 시점 | 전제 |
+|---|---|---|---|
+| R-OCR-1 | PP-OCRv5 ONNX 통합 과정에서 전·후처리를 **직접 구현**한다: 입력 정규화와 리사이즈, DB 확률 맵 → 폴리곤과 unclip, 회전 crop, CTC greedy/beam 디코딩. 노트 R-003~R-005 | Phase 1 M4 | 모델 다운로드 (승인 범위 내) |
+| R-OCR-2 | 알고리즘 해부와 재현: DBNet / DBNet++, CRAFT(검출), CRNN+CTC, SVTR(인식). ONNX 그래프와 논문 구조를 대조하고, 각 구성요소의 기여를 Ablation으로 확인 | Phase 2와 병행 | R-OCR-1 |
+| R-OCR-3 | 한국어 인식 개선 연구: 오류 분석(음절 vs 자모 CER, 유사 글자 혼동 행렬), 사전·디코딩 개선, 합성 학습 데이터 생성기(자체 폰트 라이선스 클린) | Phase 2–3 | 평가셋 (KDoc + 자체) |
+| R-OCR-4 | 파인튜닝: PP-OCRv5 recognizer 또는 SVTR 계열을 한국어·도메인에 맞춰 조정. Loss·구조 변경 실험 (학습 프레임워크는 실측 후 결정) | Phase 3 | GPU 학습 환경 (현재 RTX 3050에서 가능한 범위부터) |
+| R-OCR-5 | 자체 DocOCR 모델: 경량 검출+인식 또는 E2E 구조 연구, 지식 증류(Teacher 라이선스 검증 필수) | Phase 3+ | R-OCR-2~4 결과 |
+
+### R-NAT: Native Runtime Research
+
+| 단계 | 내용 | 시점 | 전제 |
+|---|---|---|---|
+| R-NAT-0 | **툴체인 구축**: MSVC Build Tools(C++17/20), CMake, Ninja, ONNX Runtime C++ 패키지(GPU), OpenCV C++ | M4 이후 | ⚠ **시스템 설치 승인 필요**. 현재 환경에는 C++ 툴체인이 없음 (2026-11-30 확인) |
+| R-NAT-1 | C++ OCR 추론 코어 v0: ORT C++ API 세션, DB 후처리, CTC 디코딩, OpenCV 전처리. 결과는 **Python 구현과 비트 단위 또는 허용오차 내에서 일치**해야 함 (parity 테스트) | Phase 2 | R-NAT-0, R-OCR-1 |
+| R-NAT-2 | pybind11 바인딩. 기존 `TextRecognizer`/`LayoutDetector` Protocol을 구현하는 Adapter로 노출하고, 같은 harness에서 Python과 C++를 동일 조건으로 벤치마크 | Phase 2 | R-NAT-1 |
+| R-NAT-3 | 성능 연구: 메모리 풀과 버퍼 재사용, 배치, 멀티스레딩(전처리·추론 파이프라이닝), CPU/GPU 메모리 관리, 프로파일링 | Phase 4 | R-NAT-2 |
+| R-NAT-4 | Windows/Linux 빌드 매트릭스, 정적·동적 링크 정책, 배포 패키징 (NVIDIA 런타임 재배포 조건 검토 포함) | Phase 4–5 | R-NAT-3 |
+
+### 우선순위 조정 원칙
+
+- 우선순위는 실측 결과로 조정한다. 예: R-NAT-2에서 C++ 전·후처리가 E2E 지연의 일정 비율 이상을 줄이지 못하면 R-NAT-3의 범위를 축소한다. 기준 비율은 R-NAT-1 측정 후 정한다.
+- Phase 1(M4–M6)은 중단하지 않는다. M4의 PP-OCR 통합이 R-OCR-1을 겸한다.
+
+### 추가 결정 필요
+
+| # | 사항 |
+|---|---|
+| A6 | C++ 툴체인 설치 (MSVC Build Tools 또는 WSL2 Linux). 둘 다 시스템 수준 변경이다. MSVC Build Tools 사용 조건(개인 개발자 / Community 조건)은 설치 전에 확인한다 |

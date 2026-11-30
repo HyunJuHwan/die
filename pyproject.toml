@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Multilingual Document Intelligence Engine (core, adapters, evaluation harness)"
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "Proprietary" }
+license = { text = "UNLICENSED: project license not yet decided (ADR-0011); no rights granted" }
 # Core runtime dependencies are intentionally minimal. Every dependency must be
 # recorded in docs/LICENSE_INVENTORY.md before it is added here.
 dependencies = [

@@ -226,3 +226,32 @@ ADR-0007.
 | `.venv-ml` | 3.12 | `ml` extra (torch cu132, ORT GPU 등) | GPU, 모델 작업 |
 
 두 환경은 같은 `uv.lock`을 공유한다.
+
+## 7. 독립 공개 가능한 모듈 경계 (2026-11-30, ADR-0011)
+
+지금은 논리적 경계다. 필요해지면 별도 패키지로 분리한다. 각 모듈은 아래 표의 "의존 가능" 대상에만 의존하고, 자체 테스트를 가진다.
+
+| 모듈 (예정 패키지명) | 내용 | 의존 가능 | 공개 시나리오 |
+|---|---|---|---|
+| `udr` (`schemas/`) | 문서 표현 스키마, 스냅샷, 호환성 검사 | – | 표준 포맷으로 공개 |
+| `ocr-algorithms` (`ocr/`, M4 신설 예정) | 모델 독립 알고리즘: DB 후처리, unclip, CTC 디코딩, crop·정렬, 전처리 | `udr` (선택) | 오픈소스 공개 또는 상위 프로젝트 기여 후보 |
+| `core` | Page Analyzer, 라우팅, 언어, 검증, 라이선스 게이트 | `udr` | Open Core의 핵심. 공개 여부 미정 |
+| `adapters` | 외부 모델과 라이브러리를 UDR로 변환 | `core`, `ocr-algorithms` | 모델별로 분리 가능 |
+| `eval` (`evaluation/`) | 지표, harness, 합성 생성기, 리포트 | `udr` (+ 실행 시 `pipeline`) | 독립 벤치마크 도구로 공개 후보 |
+| `native` (`native/`, R-NAT 예정) | C++17/20 추론 코어 (CMake). 공개 C API 또는 C++ API와 pybind11 바인딩 | ONNX Runtime, OpenCV | 상용 SDK의 핵심 후보 |
+| 모델 가중치 (`models/`, git 외부) | 자체 학습 가중치와 model card | 학습 데이터·Teacher 라이선스 | 판매·공개를 분리해 결정 |
+
+### 7.1 Native 계층 배치
+
+```
+Python 패키지                                    C++ (native/)
+core.interfaces.TextRecognizer  ◀── adapter ──  pybind11 module ── docintel_native (C++ lib)
+        ▲                                                         ├─ ort_session (EP 선택 + 실제 EP 보고)
+        │ 동일 Protocol, 동일 UDR 출력                              ├─ preprocess (OpenCV)
+adapters.ocr.ppocr_onnx (Python 참조 구현)                          ├─ db_postprocess / ctc_decode
+                                                                  └─ thread pool / buffer pool
+```
+
+- Python 구현은 **참조 구현(oracle)**이다. C++ 구현은 parity 테스트(동일 입력 → 허용 오차 내 동일 출력)를 통과해야 채택한다.
+- C++ 코어는 Python 없이도 쓸 수 있는 라이브러리로 설계한다 (SDK·온프레미스용). Python 바인딩은 얇게 유지한다.
+- 런타임 정보(실제 선택된 EP, fallback 여부)는 C++에서도 `RuntimeInfo`와 같은 의미로 보고한다.

@@ -19,4 +19,5 @@ Implementation and architecture work stays in the main session. They touch share
 - Before you start, write down which files or directories you own. Two agents must never edit the same file.
 - UDR (`schemas/udr.py`) and `core/interfaces.py` have a single writer at a time, which is the main session.
 - Research output must cite a URL and the date checked for each claim. If a claim can't be verified, write "확인 불가". Never fill gaps from memory.
+- Algorithm work also produces a research note in `docs/research/` (principle, alternatives, hypothesis, environment, results, failures). See ADR-0011.
 - Before reporting done, an agent runs `uv run pytest`, `uv run ruff check .` and `uv run mypy`, and reports the actual output.

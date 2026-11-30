@@ -52,3 +52,29 @@
 - Docling heron과 PP-DocLayout 간 클래스 체계 차이, 그리고 한국어 공공문서에서의 mAP.
 - KDoc-OCRBench-V2에는 읽기 순서 테스트가 없다. 읽기 순서를 평가하려면 자체 라벨이 필요하다.
 - 영역 단위 confidence calibration을 하려면 held-out 세트가 얼마나 커야 하는가.
+
+## 4. 연구 의제 (2026-11-30, ADR-0011)
+
+아래 표는 공부와 실험의 대상이다. 논문 서지는 원문으로 재확인하고, **참고 구현의 코드와 가중치 라이선스는 채택 전에 확인**한다 (지금은 미확인).
+
+### 4.1 OCR Core
+
+| 주제 | 대표 문헌 | 핵심 질문 | 연결 |
+|---|---|---|---|
+| DBNet / DBNet++ | Liao et al., AAAI 2020; TPAMI 2022 | 미분 가능한 이진화가 후처리를 얼마나 단순하게 만드는가? unclip ratio와 box threshold가 한글 받침이나 작은 글자에 주는 영향은? | PP-OCRv5 det가 DB 계열 (R-003) |
+| CRAFT | Baek et al., CVPR 2019 | 문자 단위 region/affinity 방식은 곡선·불규칙 텍스트에서 DB 대비 어떤 장단점이 있는가? | 비교 연구 |
+| CRNN + CTC | Shi et al., TPAMI 2017; Graves et al., ICML 2006 | CTC의 조건부 독립 가정이 한국어 음절 인식에 어떤 한계를 주는가? | R-004 |
+| SVTR | Du et al., IJCAI 2022 | RNN 없는 단일 비전 모델이 지역·전역 mixing으로 문맥을 어떻게 대체하는가? | PP-OCRv5 rec 계열 구조 분석 |
+| Transformer / Attention OCR | TrOCR (Li et al.), PARSeq (Bautista & Atienza, ECCV 2022), ABINet (Fang et al., CVPR 2021) | 언어 모델 결합(autoregressive, permuted, iterative)이 정확도와 지연에 주는 trade-off는? | R-OCR-5 |
+| 한국어 특화 | (자체 분석) | 음절 11,172자 대 자모 분해 출력 공간, 혼동 행렬, 희귀 음절 처리 | R-OCR-3 |
+| 전처리·후처리 | (자체) | deskew, 대비 보정, 해상도 정규화가 CER에 주는 효과 (합성 low_res/skew 셋으로 Ablation) | Phase 1 M4–M6 |
+
+### 4.2 Native Runtime
+
+| 주제 | 핵심 질문 | 참고 (라이선스는 채택 시 재확인) |
+|---|---|---|
+| ONNX Runtime C++ API | 세션 옵션, IOBinding, 메모리 arena, EP 선택과 fallback 탐지를 Python과 동일하게 보장할 수 있는가? | ONNX Runtime (MIT) |
+| 전·후처리의 C++ 이식 | Python(numpy/OpenCV) 대비 이득은 어디서 나오는가 (복사 제거, 벡터화, 스레딩)? | OpenCV (Apache-2.0) |
+| 바인딩 | pybind11 대 nanobind: 호출 오버헤드, 버퍼 프로토콜, 빌드 복잡도 | pybind11 / nanobind (BSD 계열) |
+| 빌드·배포 | CMake + vcpkg/conan 대 수동, Windows MSVC 대 Linux GCC ABI | CMake (BSD-3) |
+| 동일 조건 벤치마크 | 같은 모델·입력·EP·스레드 수에서 Python과 C++의 E2E·구간별 지연 비교 방법론 | 기존 harness 확장 |

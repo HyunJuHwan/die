@@ -4,7 +4,27 @@ Instructions for Claude Code. Read these first. Full context lives in `docs/` (s
 
 ## Project in one paragraph
 
-This is a commercial, closed-source, multilingual (ko/en first) Document Intelligence Engine. It is a core engine, CLI, model adapters and an evaluation harness, written in Python. It is not a wrapper around one OCR tool or LLM API.
+This is a long-term personal R&D project: a multilingual (ko/en first) Document Intelligence Engine. It is a core engine, CLI, model adapters and an evaluation harness, written in Python, with a C++ native runtime planned. It is not a wrapper around one OCR tool or LLM API.
+
+It has four goals (ADR-0011):
+1. Build OCR/AI core engineering skill.
+2. Develop our own algorithms and models.
+3. Contribute to open source.
+4. Keep commercialization possible.
+
+The project license and how much is published are **undecided**, so do not label anything "proprietary" or "open source".
+
+Priority order:
+1. OCR algorithms
+2. CV models
+3. Training
+4. Inference optimization
+5. C++ core
+6. Document structure
+7. Evaluation
+8. SDK
+
+There is no web UI or service work.
 
 Current phase: Phase 1. Milestones 1–3 done (checkpoint docs/CHECKPOINT_PHASE1_M3.md); next is Milestone 4 (OCR/layout adapters). Download budget and status: docs/DOWNLOAD_LEDGER.md.
 
@@ -54,7 +74,13 @@ uv run python scripts/fetch_assets.py; uv run docintel dataset build-smoke
    - No pickle loading: prefer safetensors/ONNX, and use `torch.load(weights_only=True)`.
    - `trust_remote_code` only at a reviewed, pinned revision.
    - Never log document text or file paths.
-7. **Never commit** model weights, documents, datasets, `.env` or keys (`.gitignore` covers these; keep it that way).
+7. **Research documentation is part of done.** A core algorithm feature needs all three of these:
+   - the implementation and its tests
+   - measured results
+   - a note in `docs/research/` that follows `TEMPLATE.md`
+
+   Record failures and limits. Do not copy code from GPL or AGPL implementations; reading them to understand them is allowed. Any MIT, BSD or Apache code that is borrowed needs its source recorded.
+8. **Never commit** model weights, documents, datasets, `.env` or keys (`.gitignore` covers these; keep it that way).
 
 ## Conventions
 
