@@ -115,3 +115,19 @@ DocOCR v0.1 이후의 연구 방향이다. **지금은 계획만 있고 착수�
 | **DocIndex** | Structure-aware Chunking · Contextual Embedding · Dense/Sparse Hybrid Retrieval · Numeric and Date Metadata Filtering · Source Provenance | UDR provenance와 bbox |
 
 DocOCR v0.1 Baseline은 2026-11-30에 고정했다(OCR_BASELINE_REPORT.md). v0.2 최적화, 모델 학습, C++ 런타임은 시작하지 않았다.
+
+## DocOCR v0.2 — Adaptive OCR Research & Optimization (2026-12-01 승인, 진행 중)
+
+기준 문서는 `docs/plans/`의 요구서·실행 계획서·승인 및 보완사항이다. 승인 문서가 계획서보다 우선한다. 장기 아키텍처(Core Research: DocOCR, DocRuntime, DocOCR Custom Model, DocLayout, DocStructure / Semantic Intelligence: DocSemantic, DocRouter, DocVerifier, DocVLM / Retrieval & Productization: DocIndex, Document Intelligence SDK)는 그대로 유지한다. 이번 Milestone에서 신규 모듈은 본격 구현하지 않는다.
+
+| 단계 | 내용 | 상태 |
+|---|---|---|
+| A. Baseline Freeze & 인프라 | v0.1 재측정(깨끗한 커밋), 데이터 5역할 분할(ADR-0013), 프로토콜 v0.2 지표·그룹 bootstrap, 캐시·resume·측정 락, GT-crop 인식 평가, 실험 레지스트리, 오류 분석, 경쟁 조사 보강, 원자료 백업 | 🚧 → 체크포인트 `docs/CHECKPOINT_DOCOCR_V02_STAGE_A.md`, 독립 리뷰 대기 |
+| B. 정확도 | EXP-003 crop 경계·parity → EXP-004 디코딩·공백 → EXP-009 Adaptive Resolution → EXP-002(축소). EXP-001은 조건부 | ⏭ Stage A 리뷰 후 |
+| C. 런타임 | EXP-007 ORT → EXP-008 FP16/INT8 → EXP-005+006(통합·축소) | ⏭ |
+| D. 적응형 | EXP-010 Confidence Calibration → EXP-011 Selective Retry | ⏭ |
+| E. 통합 | 채택 항목 통합, Combined Benchmark, 회귀, 라이선스 감사, v0.2 RC(로컬 태그), C++ 이식 노트 | ⏭ |
+
+- 실험 순서는 승인 D13을 따른다. Stage A 오류 분석 결과로 조정할 수 있고, 조정하면 근거를 `experiments/registry.yaml`과 체크포인트에 남긴다.
+- 읽기 순서 문제와 다단 문서의 높은 page CER은 DocLayout / DocStructure 과제로 관리한다(v0.2 범위 밖).
+- 사전에 없는 문자(「」 ○ ■ 원문자 등)의 근본 해결은 v0.3 모델 연구 후보다(Korean Document Character Coverage, Recognition Head Expansion, CTC Vocabulary Design, Synthetic Text Data, Domain Fine-tuning). v0.2에서는 상한 효과만 계산한다.
