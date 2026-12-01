@@ -6,7 +6,7 @@
 |---|---|
 | OS | Windows 11 Pro 10.0.26200 |
 | CPU | Intel Core i7-14700F |
-| RAM | 15.8 GB |
+| RAM | 32 GB (31.8 GB 사용 가능, 2026-11-30 정정) |
 | GPU | NVIDIA GeForce RTX 3050 8GB (driver 610.88) |
 | Python | 3.13.17 (python.org) |
 | 패키지 관리 | uv 0.13.10 (`pip install --user uv`로 설치) |
@@ -80,7 +80,7 @@ uv run python scripts/check_wheel.py
 - **stage는 내 파일만**: `git add -A`, `git add .`, `git commit -a` 대신 바꾼 파일을 골라 stage하고, 커밋 전에 `git diff --cached`로 내용을 확인한다. 특히 비밀값(`.env`, 키, 토큰), 가중치, 문서 샘플, 데이터셋이 섞이지 않았는지 본다.
 - **커밋 전 확인**: `uv run pytest`, `uv run ruff check .`, `uv run mypy`가 통과한 상태에서 커밋한다.
 - **커밋 메시지**: 한국어로 쓴다. 형식은 `<영역> · <영역>: <무엇을 — 왜 · 세부>`이다.
-  - 영역: `core` · `schemas` · `adapters` · `runtime` · `pipeline` · `eval` · `cli` · `scripts` · `configs` · `tests` · `docs` · `repo`(`.gitignore`, `.gitattributes`, `.editorconfig`, `pyproject.toml` 같은 저장소 설정)
+  - 영역: `core` · `schemas` · `ocr`(모델 독립 OCR 알고리즘, ADR-0012) · `adapters` · `runtime` · `pipeline` · `eval` · `cli` · `scripts` · `configs` · `tests` · `docs` · `repo`(`.gitignore`, `.gitattributes`, `.editorconfig`, `pyproject.toml` 같은 저장소 설정)
   - 예: `adapters · docs: PP-OCRv5 검출 후처리를 직접 구현한다 — R-OCR-1, DB 확률 맵 → 폴리곤 · unclip`
   - 큰 기존 파일을 바꾸면 이유를 메시지 본문에 적는다 (CLAUDE.md Conventions).
 - **AI 에이전트**: 커밋과 push는 사람이 요청할 때만 한다.

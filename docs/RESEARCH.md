@@ -22,7 +22,7 @@
 | F13 | AI Hub 데이터는 내국인만 신청할 수 있고, 국외 반출과 상업 판매는 별도 협의가 필요하다. 학습한 모델의 상용화 가능 여부는 명시되어 있지 않다 | 사용 여부는 사업 주체와 법무가 결정한다 | aihub.or.kr 이용정책 |
 | F14 | PubTabNet TEDS 코드가 GPL 패키지 `distance`를 import한다 | TEDS는 apted(MIT)와 rapidfuzz(MIT)로 재구현한다 | PubTabNet src/metric.py, PyPI Distance |
 | F15 | vLLM은 Windows를 기본 지원하지 않는다. onnxruntime-directml은 유지보수 모드로 전환됐다 (WinML로 이전) | Windows VLM은 transformers나 llama.cpp로 실행한다. 서빙은 Linux에서만 한다 | docs.vllm.ai, onnxruntime.ai |
-| F16 | 명세의 개발 환경(M5 / 48GB)과 실제 환경(Windows / 16GB / RTX 3050 8GB)이 다르다 | 로컬 VLM은 ≤4B(또는 Q4)로 제한한다. 대형 모델은 원격 GPU를 쓴다 (승인 필요) | 실측 (`nvidia-smi`, CIM) |
+| F16 | 명세의 개발 환경(M5 / 48GB)과 실제 환경(Windows / 32GB (2026-11-30 정정: 최초 16GB 표기는 오류) / RTX 3050 8GB)이 다르다 | 로컬 VLM은 ≤4B(또는 Q4)로 제한한다. 대형 모델은 원격 GPU를 쓴다 (승인 필요) | 실측 (`nvidia-smi`, CIM) |
 
 ## 2. 경쟁 기술 현황
 

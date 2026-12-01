@@ -1,0 +1,14 @@
+{
+  "name": "pubtabnet_val",
+  "version": "unresolved",
+  "synthetic": false,
+  "description": "PubTabNet validation split for TEDS. Source choice pending: official tarball (11.2 GB, exceeds the initial 10 GB budget) vs unofficial apoidea/pubtabnet-html validation parquet (230 MB, provenance not stated).",
+  "source_url": "https://github.com/ibm-aur-nlp/PubTabNet",
+  "source_revision": null,
+  "license": "Annotations CDLA-Permissive-1.0 (IBM); images under PMC Open Access Subset terms of use",
+  "license_status": "review",
+  "usage": ["internal_eval"],
+  "attribution": "PubTabNet (c) IBM, CDLA-Permissive-1.0; images from PMC OA",
+  "notes": "Mirror ajimeno/PubTabNet card says cdla-sharing-1.0, conflicting with IBM LICENSE.md. Decision required before download.",
+  "entries": []
+}

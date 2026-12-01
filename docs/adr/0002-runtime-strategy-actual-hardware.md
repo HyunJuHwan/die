@@ -8,7 +8,7 @@ The spec assumes an Apple Silicon M5 with 48 GB. The measured environment is dif
 
 - Windows 11
 - i7-14700F
-- **15.8 GB RAM**
+- **32 GB RAM (31.8 GB 사용 가능)** — 2026-11-30 정정: 최초 기록 15.8 GB는 잘못된 값이었다 (`Win32_ComputerSystem.TotalPhysicalMemory` 31.82 GB, DIMM 합계 32 GB 실측)
 - **RTX 3050 8 GB**
 
 Research findings that constrain the runtime choice:
@@ -32,5 +32,5 @@ Research findings that constrain the runtime choice:
 
 ## Consequences
 
-- With 16 GB of system RAM, the engine should load only one VLM at a time. Model loading is lazy and `unload()` is mandatory.
+- With 32 GB of system RAM (corrected 2026-11-30; originally recorded as 16 GB) the binding limit for VLMs is the 8 GB VRAM, not system RAM. The engine still loads only one VLM at a time. Model loading is lazy and `unload()` is mandatory.
 - Performance numbers measured on this machine are labelled with its hardware. They are not used as server targets.

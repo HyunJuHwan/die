@@ -1,0 +1,341 @@
+{
+  "name": "smoke",
+  "version": "0.1.0",
+  "synthetic": true,
+  "description": "SYNTHETIC functional smoke set (generated). Not representative of real documents; never report results on it as real-document performance.",
+  "source_url": null,
+  "source_revision": null,
+  "license": "internal (generated); fonts: NanumGothic, SIL OFL 1.1",
+  "license_status": "internal",
+  "usage": [
+    "internal_eval",
+    "tuning"
+  ],
+  "attribution": "NanumGothic font (c) NAVER Corporation, SIL Open Font License 1.1",
+  "copyright_notice": null,
+  "notes": "generator=docintel-synth/0.1; seeds_per_kind=2",
+  "entries": [
+    {
+      "doc_id": "ko_text-000",
+      "file": "ko_text-000.pdf",
+      "sha256": "b36f03a7d556291c701c36ee49dd28ff6dcfb3b1f830887910dd3c2cb4f38949",
+      "gt_file": "ko_text-000.gt.json",
+      "gt_sha256": "bd0e0ec34b8d43cdd1703677c279fda415e9616facf5820b87da61a5d5061b86",
+      "kind": "ko_text",
+      "languages": [
+        "ko"
+      ],
+      "split": "tuning",
+      "attribution": null
+    },
+    {
+      "doc_id": "ko_text-001",
+      "file": "ko_text-001.pdf",
+      "sha256": "a6090ad43cfb4025a578f25768239901ad46e60765d7eae3c802c21bc1191919",
+      "gt_file": "ko_text-001.gt.json",
+      "gt_sha256": "662bb5f75d1cf8b33901e0c6b2a1ab0178bd80181e094ba4a935aa3eef1d0560",
+      "kind": "ko_text",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "en_text-000",
+      "file": "en_text-000.pdf",
+      "sha256": "f2675991dfac9aac5ff25289a376ee5fb5256555bb4be31431abee2653effeab",
+      "gt_file": "en_text-000.gt.json",
+      "gt_sha256": "b46ca0048c25527f8df4becefeae0d09ddc060233ee34d7db0cb904118ed6ffe",
+      "kind": "en_text",
+      "languages": [
+        "en"
+      ],
+      "split": "tuning",
+      "attribution": null
+    },
+    {
+      "doc_id": "en_text-001",
+      "file": "en_text-001.pdf",
+      "sha256": "a23dc2139d5f3c3ee52bec6caed3c8160f0d4abeb3f454771e0cb8dd8bc76f55",
+      "gt_file": "en_text-001.gt.json",
+      "gt_sha256": "eca9ef52e65e8c9329e597888d97b5df8de5ce7daca912d1623ea3de86df67fa",
+      "kind": "en_text",
+      "languages": [
+        "en"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "mixed_koen-000",
+      "file": "mixed_koen-000.pdf",
+      "sha256": "ba948570934a95138c79271938078b563f0689f39ed2edfdf78685de85f83047",
+      "gt_file": "mixed_koen-000.gt.json",
+      "gt_sha256": "5e89de886cd0e713d101b2f691ce8fa546f3e5c2a7c0820b365c054d2e8c2a46",
+      "kind": "mixed_koen",
+      "languages": [
+        "ko",
+        "en"
+      ],
+      "split": "tuning",
+      "attribution": null
+    },
+    {
+      "doc_id": "mixed_koen-001",
+      "file": "mixed_koen-001.pdf",
+      "sha256": "04c06184eeb236e4c3aabb0ea426e674818b647bf17d1a3288c4548da8ba2e5a",
+      "gt_file": "mixed_koen-001.gt.json",
+      "gt_sha256": "abe87dc058e3bdc47eb083893f060b42c3eef25df412873a1e6c3a34af9dbc11",
+      "kind": "mixed_koen",
+      "languages": [
+        "ko",
+        "en"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "table_doc-000",
+      "file": "table_doc-000.pdf",
+      "sha256": "5bcc919078364f6225b3712c9bc9d5c72343a9393b3df30b892b1f4e0eb8b184",
+      "gt_file": "table_doc-000.gt.json",
+      "gt_sha256": "1f5a9bcefde050b8a7830329a49a502e269c58734de515af7250b8fc5d29bc25",
+      "kind": "table_doc",
+      "languages": [
+        "ko"
+      ],
+      "split": "tuning",
+      "attribution": null
+    },
+    {
+      "doc_id": "table_doc-001",
+      "file": "table_doc-001.pdf",
+      "sha256": "b6d2ecf5b02a21d72c4507a20993bbcc156751bbe2b6ac1121905823f8d5f610",
+      "gt_file": "table_doc-001.gt.json",
+      "gt_sha256": "1df5ed805cb0db6e8457c53a198008ea877347435ff4ab60ec923e4ae30b0211",
+      "kind": "table_doc",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "invoice-000",
+      "file": "invoice-000.pdf",
+      "sha256": "b2a6a21133ce83513ec17d1546807ada486b2cac282db36c62c608a7219ef75b",
+      "gt_file": "invoice-000.gt.json",
+      "gt_sha256": "2343a9cc06572bc37caa609b38901ce36cce48545ae5db93b7d0c70078e68984",
+      "kind": "invoice",
+      "languages": [
+        "ko"
+      ],
+      "split": "tuning",
+      "attribution": null
+    },
+    {
+      "doc_id": "invoice-001",
+      "file": "invoice-001.pdf",
+      "sha256": "f0036c9cb759ef12358f2baccec2c846b5bb4e60d571bb5122781ec499e871e2",
+      "gt_file": "invoice-001.gt.json",
+      "gt_sha256": "b8c49e86b71bd84d56757561f61f3c35e25e0e1e840d2436b74e6b78191488ca",
+      "kind": "invoice",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "receipt-000",
+      "file": "receipt-000.pdf",
+      "sha256": "a9ddc4317275663c7c4900086160c47df674cc6f1575c348c8eb7233bb058b45",
+      "gt_file": "receipt-000.gt.json",
+      "gt_sha256": "12c718350277c7d9c5d1039d1c76b19da88fd6731401e66fa9e60b7298b8c2b3",
+      "kind": "receipt",
+      "languages": [
+        "ko",
+        "en"
+      ],
+      "split": "tuning",
+      "attribution": null
+    },
+    {
+      "doc_id": "receipt-001",
+      "file": "receipt-001.pdf",
+      "sha256": "22dad08b8be6ae0d9a88ca55316fd90b5804f09666891da368bac89de4d9bc8d",
+      "gt_file": "receipt-001.gt.json",
+      "gt_sha256": "bf7f61915a2a1c0a9274bdc08f0502e3ec4c7ba9c8c360977c7129ab134b23a5",
+      "kind": "receipt",
+      "languages": [
+        "ko",
+        "en"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "multi_column-000",
+      "file": "multi_column-000.pdf",
+      "sha256": "76aa32a00c377f2b6351676e58342c7a5253507b95c7be0095dc9bdcec4b91b1",
+      "gt_file": "multi_column-000.gt.json",
+      "gt_sha256": "bc1fd2f7fe72265a52bd50b5bcaabe3dfacc2290195442b92980f7c407415e83",
+      "kind": "multi_column",
+      "languages": [
+        "ko",
+        "en"
+      ],
+      "split": "tuning",
+      "attribution": null
+    },
+    {
+      "doc_id": "multi_column-001",
+      "file": "multi_column-001.pdf",
+      "sha256": "23ed04440db34e9172dba7411dc8e6954d1b08b4b037cd263f810552a0bb22d9",
+      "gt_file": "multi_column-001.gt.json",
+      "gt_sha256": "bf6f4f2b050cb852566eec9dd57ab832c50bd745818723c27a3b3801bed997e7",
+      "kind": "multi_column",
+      "languages": [
+        "ko",
+        "en"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "hybrid-000",
+      "file": "hybrid-000.pdf",
+      "sha256": "548e59c4a528f3a6fc58c9a665e4d8fc23d3b05ae7e9a8352fc15d71b00ce8a2",
+      "gt_file": "hybrid-000.gt.json",
+      "gt_sha256": "f9ce2f77c3d5c27986d1c64beb4041ff30677707287a940905e6a46e6c82f22c",
+      "kind": "hybrid",
+      "languages": [
+        "ko",
+        "en"
+      ],
+      "split": "tuning",
+      "attribution": null
+    },
+    {
+      "doc_id": "hybrid-001",
+      "file": "hybrid-001.pdf",
+      "sha256": "79ae58d47e5547635d1231c5ef5656aff4441b0a507e5b16b135473a7e2e0300",
+      "gt_file": "hybrid-001.gt.json",
+      "gt_sha256": "de6d20a247587aba9e8001c9ab26d81fd41aabad5e4a304c11ed2762137ef420",
+      "kind": "hybrid",
+      "languages": [
+        "ko",
+        "en"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "scanned-000",
+      "file": "scanned-000.pdf",
+      "sha256": "968968823ec6394d56888a25cb1042d546512732d720c0fd8a7c3021a548b7a6",
+      "gt_file": "scanned-000.gt.json",
+      "gt_sha256": "0024c94285829f1f0be35ead48191327c2feaf2ca04644f9f29adf09a2fd86a2",
+      "kind": "scanned",
+      "languages": [
+        "ko"
+      ],
+      "split": "tuning",
+      "attribution": null
+    },
+    {
+      "doc_id": "scanned-001",
+      "file": "scanned-001.pdf",
+      "sha256": "5bda33c7a65c52c45a94cd4ad98a5ed412b04b7b5cd7b35d52c39f4d031f5da9",
+      "gt_file": "scanned-001.gt.json",
+      "gt_sha256": "19f61d915b8423081dd80a4b71534bff5324b761f436ab8e5fbb785998f0870f",
+      "kind": "scanned",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "rotated_90-000",
+      "file": "rotated_90-000.pdf",
+      "sha256": "4be1fa633b7fb915632b7e8397ff2ae0b2c363715447eef891413d70ace2f803",
+      "gt_file": "rotated_90-000.gt.json",
+      "gt_sha256": "185de815cf8ecc58451b738b98dd592765306c5ab4320cc85cf4248706d0e5b6",
+      "kind": "rotated_90",
+      "languages": [
+        "en"
+      ],
+      "split": "tuning",
+      "attribution": null
+    },
+    {
+      "doc_id": "rotated_90-001",
+      "file": "rotated_90-001.pdf",
+      "sha256": "1073c1a96116c7ad9d46d90c03ca7c0404f17a401570e668c09cf934c6301912",
+      "gt_file": "rotated_90-001.gt.json",
+      "gt_sha256": "660979775d89252ef274139d5d1959e860fbd6afe315798743d44fbe0e9f7a7d",
+      "kind": "rotated_90",
+      "languages": [
+        "en"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "skewed_3deg-000",
+      "file": "skewed_3deg-000.pdf",
+      "sha256": "968e5be72d2f93d8844d93601a79f1dd72dc57c81ce3668eb430bd35e6c002aa",
+      "gt_file": "skewed_3deg-000.gt.json",
+      "gt_sha256": "654bffca47a7663e0f8a3ebb5f8b717bdee5fe5d973f481c4e08125a043d8898",
+      "kind": "skewed_3deg",
+      "languages": [
+        "ko",
+        "en"
+      ],
+      "split": "tuning",
+      "attribution": null
+    },
+    {
+      "doc_id": "skewed_3deg-001",
+      "file": "skewed_3deg-001.pdf",
+      "sha256": "fa5d63cf2563a4330bab95d19265efe61999cc01ca61be6c8c331f3c69f49ac8",
+      "gt_file": "skewed_3deg-001.gt.json",
+      "gt_sha256": "925442dc07847b3601eb903875cc8bc465f53dab623ce8a74486dd278be0dae0",
+      "kind": "skewed_3deg",
+      "languages": [
+        "ko",
+        "en"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "low_res-000",
+      "file": "low_res-000.pdf",
+      "sha256": "7393c70e559975713347096a1350e020b2f62e4b40d27604e15324cbe6cf4e9c",
+      "gt_file": "low_res-000.gt.json",
+      "gt_sha256": "0db36e3f861b12455af17ef5d340efa28a7ca43163c7b1519c69276934f2ccdd",
+      "kind": "low_res",
+      "languages": [
+        "ko"
+      ],
+      "split": "tuning",
+      "attribution": null
+    },
+    {
+      "doc_id": "low_res-001",
+      "file": "low_res-001.pdf",
+      "sha256": "29442b5d8ecd6c4e96575bb447cab283a0c74e7afddaa1362a0575283b620e09",
+      "gt_file": "low_res-001.gt.json",
+      "gt_sha256": "5c067930d49cd266aa256b341a2432e049ce232b45c99c762307484d439ece7b",
+      "kind": "low_res",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    }
+  ]
+}

@@ -19,7 +19,7 @@
 
 | # | 질문 | 권고안 |
 |---|---|---|
-| D1 | 개발 환경이 명세(M5 / 48GB)와 다르다 (Windows / 16GB / RTX 3050). 이 환경으로 진행할지, Mac이나 원격 GPU를 확보할지 | 이 환경으로 Phase 1을 진행한다. 로컬 VLM은 4B 이하로 제한하고, 27B급은 원격 GPU를 따로 승인받는다 |
+| D1 | 개발 환경이 명세(M5 / 48GB)와 다르다 (Windows / 16GB → 2026-11-30 정정: 실제 32GB / RTX 3050). 이 환경으로 진행할지, Mac이나 원격 GPU를 확보할지 | 이 환경으로 Phase 1을 진행한다. 로컬 VLM은 4B 이하로 제한하고, 27B급은 원격 GPU를 따로 승인받는다 |
 | D2 | ADR-0006 초기 후보(잠정안) 승인 여부 | 승인. 실측 후 재검토한다 |
 | D3 | 모델 다운로드 승인 범위 | 1차: PP-OCRv5 det + korean rec ONNX(수십 MB), Docling heron ONNX(약 170MB 추정), PP-DocLayout ONNX. 2차(별도 승인): PaddleOCR-VL 0.9B(약 2GB 추정) |
 | D4 | 데이터셋 다운로드 범위 | KDoc-OCRBench-V2 전체(849 PDF), DocLayNet test 샘플, PubTabNet val 샘플 |

@@ -54,7 +54,10 @@ build/
 
 # Documents & datasets (never commit user/customer documents)
 /data/
-evaluation/datasets/*/
+# Data never lives under evaluation/datasets/; only the small manifest.json per dataset
+# (provenance, license, hashes) is committed (evaluation/datasets/README.md).
+evaluation/datasets/*/*
+!evaluation/datasets/*/manifest.json
 !evaluation/datasets/README.md
 *.pdf
 *.tif
