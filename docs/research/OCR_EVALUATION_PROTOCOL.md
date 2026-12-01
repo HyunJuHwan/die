@@ -26,6 +26,13 @@ v0.1 Baseline은 같은 112페이지를 오류 분석과 개선 방향 결정에
 | Calibration | KDoc 30장(29가족) | confidence calibration, (허용 시) INT8 보정 | **KDoc 보정 용도는 D1 미확인 → 확인 전 사용 금지**. 영어 실문서 calibration 문서는 없다 |
 | Validation | KDoc 43장, DocLayNet 2문서 9장 | 실험 후보 채택 판정 | 실행마다 `experiments/heldout_access.jsonl`에 자동 기록 (`--purpose` 필수) |
 | Final Blind Test | KDoc 44장, DocLayNet 1문서(japanese_laws 영어 번역) 20장 | 모든 기본값을 고정한 뒤 최종 1회 | 봉인. `--unseal-blind <이유>` 없이는 bench가 거부한다. 결과를 보고 설정을 바꾸면 더 이상 blind가 아니다 |
+
+- **데이터셋 이름 경로의 가드** (리뷰 1차 C1, 2026-12-01): 프로필 없이 `--datasets kdoc_ko_v02` 같은 원본 풀을 돌려도 split 역할을 따른다.
+  - blind 페이지는 `--unseal-blind <이유>`가 있을 때만 들어간다.
+  - validation 페이지는 `--purpose`가 있을 때만 들어간다.
+  - 포함된 역할은 `heldout_access.jsonl`에 `dataset:<이름>:<역할>`로 기록된다. 제외 수는 run.json `heldout_excluded`에 남는다.
+  - compare, 오류 분석(`ocr_analysis`, `ocr_error_analysis`), GT-crop 평가는 blind 행을 기본으로 제외한다. `ocr run --gt`는 blind GT를 보여 주지 않는다.
+  - 실데이터 확인: KDoc v0.2 풀에서 blind 44장과 validation 43장, DocLayNet v0.2에서 blind 52장과 validation 9장이 기본 제외된다.
 | excluded | KDoc 1장 | legacy 페이지와 근접 중복 | 사용 안 함 |
 
 분할 파일: `evaluation/profiles/splits_v02.json` (버전 `v02-1`). 역할별 페이지 목록(프로필)은 `evaluation/profiles/<name>.json`이다.
@@ -120,6 +127,12 @@ v0.1 Baseline은 같은 112페이지를 오류 분석과 개선 방향 결정에
 - 10,000회, seed 20261201, 95% percentile CI.
 - crop jitter 변형은 같은 줄의 반복 측정이다. 줄 단위로 먼저 집계하고, 그 줄이 속한 문서 그룹으로 재표본한다(승인 §6).
 - MDE = (z₀.₉₇₅ + z₀.₈) × SE(bootstrap 차이의 표준편차). 정규 근사이고, 그룹 수와 함께 보고한다.
+- **표본 하한** (리뷰 1차 H5): 문서 그룹이 5개(`MIN_GROUPS`) 미만이면 CI와 MDE를 계산하지 않는다. 점 추정만 내고 `insufficient_groups`를 붙인다. 판정은 "inconclusive: insufficient groups"다.
+  - 그룹이 1개면 모든 복제가 같다. 2–4개면 복제 분포의 값이 몇 개뿐이라 percentile CI가 의미가 없다.
+  - 영어 validation(2문서)과 영어 blind(1문서)는 이 규칙 때문에 CI가 나오지 않는다(§2.5).
+- **입력 동일성** (리뷰 1차 H4): `ocr compare`는 짝지은 페이지의 이미지 SHA-256과 GT SHA-256, 두 run의 프로필 SHA-256이 다르면 비교를 거부한다(`InputMismatchError`).
+  - GT SHA-256은 리뷰 수정 이후의 run부터 행에 기록된다.
+  - 해시가 없는 v0.1 run은 비교하되 `input_identity.unverified=true`로 표시한다.
 
 ### 4.2 판정 문구
 
@@ -173,6 +186,20 @@ v0.1 Baseline은 같은 112페이지를 오류 분석과 개선 방향 결정에
 
 ### 5.3 Checkpoint / Resume
 
+리뷰 1차 H3에서 보강했다.
+
+- resume은 측정 락을 잡은 **뒤에** run.json과 pages.jsonl을 읽는다.
+- 다음 중 하나라도 첫 segment와 다르면 거부한다(`ResumeMismatchError`):
+  - 프로토콜, repeat
+  - 페이지 목록(`data_identity`: 프로필 이름·SHA-256과 데이터셋별 id 목록)
+  - 시스템 집합
+  - 각 시스템의 정체성(모델 파일, 사전, EP, precision, config SHA-256)
+- 첫 segment의 시스템 메타데이터(load, resources, describe)는 최상위에 그대로 둔다. 이후 segment의 값은 `*_by_segment`에만 쌓는다.
+- 환경 지문이 다른 segment가 섞이면 지연·stage 시간·처리량을 합치지 않는다. segment별 값만 보고한다(재채점 요약도 같다).
+- 재채점(`rescore --protocol`)에서 저장된 v0.1 지표와 다른 행이 하나라도 있으면 아무것도 쓰지 않는다(`--allow-mismatch`일 때만 기록 후 진행).
+
+기존 동작:
+
 - 페이지 행은 점수를 매기자마자 `pages.jsonl`에 추가하고 flush한다.
 - `--resume <run>`은 이미 있는 (시스템, 데이터셋, 페이지)를 건너뛴다. 새 행에는 `segment` 번호가 붙는다.
 - segment마다 환경 지문(하드웨어, harness commit, 패키지)을 기록한다. 지문이 다르면 지연을 합치지 않고 segment별로만 보고한다(승인 §11).
@@ -185,6 +212,10 @@ v0.1 Baseline은 같은 112페이지를 오류 분석과 개선 방향 결정에
   - 12시간 초과
   - 손상된 락 파일
 - 비정상 종료는 자식 프로세스를 kill하는 테스트로 확인한다.
+- 경쟁 조건 (리뷰 1차 H6):
+  - 락 파일은 내용을 임시 파일에 쓴 뒤 `os.link`로 원자적으로 만든다. 그래서 빈 락이나 반쯤 쓴 락이 보이지 않는다.
+  - 파싱할 수 없는 락은 10초가 지나야 stale로 본다.
+  - stale 락 탈취는 별도의 breaker 락 아래에서 한다. 락을 다시 읽어 같은 락이고 여전히 stale일 때만 깬다. 그래서 같은 stale 락을 본 두 경쟁자가 동시에 락을 가질 수 없다. 늦은 쪽이 새 락을 지우던 경쟁을 결정적으로 재현하는 테스트가 있다.
 - pytest와 빌드는 락으로 막을 수 없다. "측정 중에는 돌리지 않는다"는 사람이 지키는 규칙이다.
 
 ## 6. Regression Threshold

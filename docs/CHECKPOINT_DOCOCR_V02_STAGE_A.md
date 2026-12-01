@@ -32,7 +32,7 @@
 | 14 | Experiment Registry | ✅ | `experiments/registry.yaml`: EXP-001~011, 14필드 + 사전 등록 주 지표·채택 기준, regression threshold. `docintel exp validate` 문제 0 |
 | 15 | 원자료 백업 및 해시 검증 | ✅ | v0.1 원자료 72파일 58,995,551 bytes → `<저장소 밖 로컬 백업 경로>\raw\v0.1-20261201`, 검증 72/72. Stage A 신규 원자료도 §5에 백업하고 검증했다. 같은 물리 디스크라 디스크 고장에는 보호되지 않는다 |
 | 16 | 최종 연구 우선순위 | ✅ | R-011 §8: **D13 순서 유지**(EXP-003 → 004 → 009 → 002 → 007 → 008 → 005+006 → 010 → 011, EXP-001 deferred). 추가: EXP-002 누락 사례 사람 검토, EXP-010 crop 불일치 신호 |
-| 17 | 독립 Reviewer 검토 결과 | ⏳ 대기 | 코디네이터가 Codex 리뷰를 붙인다(D8). 리뷰 전까지 Stage B를 시작하지 않는다 |
+| 17 | 독립 Reviewer 검토 결과 | ✅ 1차 수정 완료, 코디네이터 확인 대기 | Codex 리뷰 1차: Critical 2, High 4, Medium 4. 모두 재현 테스트를 먼저 쓰고(수정 전 31개 실패 확인) 고쳤다. §9. 리뷰어가 독립 확인한 것: unit 통과, 프로필 해시, 역할 교차 0, 재채점 불일치 0, Frozen 예측 일치, 추론 diff는 describe() 전용 |
 | 18 | 라이선스 및 다운로드 원장 갱신 | ✅ | DOWNLOAD_LEDGER(KDoc pool 52.5 MB, 합계 ≈ 8.85 GB, 여유 약 1.15 GB), LICENSE_INVENTORY H.7(KDoc 용도 변경, calibration 용도 보류). 새 패키지 설치 없음. license audit은 §6에 있다 |
 
 계획서 §5.2 게이트의 결과는 §6에 있다.
@@ -54,7 +54,12 @@
 | `ea26be0` | ROADMAP v0.2 | 승인 §13 |
 | `86f55a1` | 버그 수정: 하위 프로세스 시스템 메타데이터 누락, 전원 구성 디코딩 | A-8 중 발견 |
 | `0915e9b` | R-010·R-011 초안, Regression Threshold, 레지스트리 반영 | A-7·A-8·A-9 |
-| (이 문서 커밋) | R-010 최종(깨끗한 CPU 재측정 반영), Stage A 원자료 해시 목록, 체크포인트, research 색인 | A-8·A-11 |
+| `9fb41af` | R-010 최종(깨끗한 CPU 재측정 반영), Stage A 원자료 해시 목록, 체크포인트, research 색인 | A-8·A-11 |
+| `2223873` | 리뷰 1차 C2: 백업 경로 검증 | 리뷰 |
+| `a9b670b` | 리뷰 1차 H6: 측정 락 경쟁 조건 | 리뷰 |
+| `8efcec8` | 리뷰 1차 M7·M8·M9: URL 정규화 통합, 다운로더 해시, git 실패 시 dirty | 리뷰 |
+| `a925c98` | 리뷰 1차 C1·H3·H4·H5·M7·M10: blind 봉인, resume 무결성, compare 동일성, 소표본 통계, 그룹 drift, 재채점 불일치 | 리뷰 |
+| (이 문서 커밋) | 리뷰 1차 결과를 체크포인트(§9)와 R-009에 기록 | 리뷰 |
 
 - 바뀐 파일 요약
   - 신규 코드: `evaluation/{ocr_profiles,baseline_meta,cache,measure_lock,stats,ocr_compare,ocr_recog_eval,ocr_error_analysis,ocr_vram,experiments}.py`, `evaluation/metrics/ocr_ext.py`, `scripts/raw_backup.py`
@@ -178,6 +183,44 @@
 |---|---|---|
 | 1 | KDoc을 **confidence calibration, 공백 logit bias 학습(EXP-004 H4-2), INT8 calibration**에 써도 되는가 | D1이 별도 확인을 요구했다. 라이선스 문서(공공누리 1유형, "제한없음", annotation CC BY 4.0)는 이 용도를 막지 않는 것으로 읽힌다. 그러나 내부 정책 판단은 주인 몫이다. **현재는 쓰지 않는다**: calibration 30장 보류, EXP-004 공백 보정 파라미터는 DocLayNet·smoke로만 탐색할 예정 |
 | 2 | 영어 Final Blind Test 보강 | 독립된 영어 blind가 1개 문서(법령 번역 20장)뿐이다. 보강하려면 새 데이터 다운로드 승인이 필요하다(DocLayNet 다른 shard 약 266 MB/shard, 예산 여유 1.15 GB 안). 하지 않으면 영어 blind 결과는 경향으로만 보고한다 |
-| 3 | push | Stage A 커밋 14개는 로컬에만 있다(D8: 단계마다 승인) |
+| 3 | push | Stage A 커밋 19개(리뷰 수정 포함)는 로컬에만 있다(D8: 단계마다 승인) |
 | 4 | Full 측정 때 GPU 앱 종료 | 이번에는 요청하지 않고 기록만 했다. Stage E 최종 비교 전에 종료를 요청할지 정해야 한다 |
 | 5 | Stage A 리뷰 후 Stage B 착수 | Codex 리뷰와 수정이 끝나면 EXP-003·EXP-004부터 시작한다(D13) |
+
+## 9. 독립 리뷰(Codex) 1차 지적과 수정 (2026-12-01)
+
+각 항목은 재현 테스트를 먼저 썼다. 수정 전 코드에서 실패하는 것을 확인한 뒤 고쳤다(수정 전 실행 로그: `evaluation/reports/raw/v02-stageA/review1_repro_before.txt`). 테스트 파일은 `tests/unit/test_review1_{backup,lock,data_meta,heldout_resume}.py`이다.
+
+| # | 등급 | 지적 | 재현 (수정 전) | 수정 | 커밋 |
+|---|---|---|---|---|---|
+| C1 | Critical | profile 없이 `--datasets`로 원본 풀을 돌리면 blind 페이지가 들어간다 | `test_c1_*` 4개 실패: blind·validation 포함, 분석 진입점과 `--gt`에 가드가 없음 | `ocr_profiles.heldout_filter`·`drop_sealed_rows`·`assert_not_sealed`. 데이터셋 경로에서 blind는 unseal 사유가, validation은 purpose가 있을 때만 포함하고 기록한다. compare, 오류 분석, receval, `ocr run --gt`에도 같은 규칙을 적용했다. parity·profile·vram·coldstart는 legacy 데이터만 쓴다(코드 확인) | `a925c98` |
+| C2 | Critical | 백업 manifest 경로를 검증하지 않아 대상 폴더 밖에 쓸 수 있다 | `test_c2_*` 5개 실패(`../`, 절대 경로, `C:`, 역슬래시) | `safe_target()`: 위험한 경로를 거부하고 resolve 후 기준 폴더 아래인지 확인한다. backup은 전체를 먼저 검증한다. verify도 같다 | `2223873` |
+| H3 | High | resume을 lock 밖에서 읽고, 설정 동일성을 검사하지 않으며, 이전 segment 메타데이터를 덮어쓰고, 다른 환경의 stage·throughput을 합친다. rescore도 같다 | `test_h3_*` 6개 실패 | lock 안에서 읽고, `_check_resume`·`_preflight_systems`로 거부, `*_by_segment`, `_segment_aware`, 공통 요약 경로 | `a925c98` |
+| H4 | High | compare가 두 run의 입력 동일성을 확인하지 않는다 | `test_h4_*` 3개 실패(image/gt/profile) | 행의 image·GT SHA-256과 run의 프로필 SHA-256을 대조한다(`InputMismatchError`). 새 run부터 행에 `gt_sha256`을 기록한다 | `a925c98` |
+| H5 | High | 그룹 1개에서도 CI/MDE를 낸다 | `test_h5_*` 2개 실패 | `MIN_GROUPS=5` 미만이면 점 추정만 내고 "inconclusive: insufficient groups"로 표시한다 | `a925c98` |
+| H6 | High | 락 생성과 stale 탈취의 경쟁 | `test_h6_stale_takeover…` 실패(두 보유자), 빈 파일·새 손상 락 2개 실패. 동시 2프로세스 정상 경쟁 테스트는 수정 전에도 통과 | `os.link` 원자 생성, 손상 락 유예 10초, breaker 락 아래 재검증 탈취, token 해제 | `a9b670b` |
+| M7 | Medium | source_url 정규화가 불완전하고, 스크립트와 패키지가 따로 구현했고, manifest와 대조하지 않는다 | `test_m7_*` 4개 실패(http/https, fragment, 쿼리 순서, 공유 함수, group drift) | `normalize_source_url` 하나로 합쳤다. `ocr profiles check`가 그룹 drift를 검사한다. 실데이터 849 URL에서 정규화 결과 변화 0, drift 0 | `8efcec8`, `a925c98` |
+| M8 | Medium | 다운로더가 해시를 확인하지 않는다 | `test_m8_*` 실패 | `fetch_verified`: 커밋된 SHA-256과 대조하고, 불일치 다운로드는 쓰지 않는다. 기존 파일도 검증한다 | `8efcec8` |
+| M9 | Medium | git status가 실패하면 clean으로 간주한다 | `test_m9_*` 실패 | `dirty="unknown"`, `baseline_eligible=false` | `8efcec8` |
+| M10 | Medium | 재채점 불일치를 세기만 한다 | `test_m10_*` 실패 | 불일치가 있으면 아무것도 쓰지 않고 `RescoreMismatchError`를 낸다(`--allow-mismatch`일 때만 기록 후 진행). **함께 발견**: ext가 있는 v0.2 run을 재채점하면 모든 행이 불일치로 세어지던 비교 버그 | `a925c98` |
+
+- **기존 테스트 3개를 새 규칙에 맞게 바꿨다.**
+  - 새 손상 락은 유예한다.
+  - bootstrap 테스트 2개는 5그룹 이상으로 만들었다. 검증 대상(그룹 단위 재표본, 결정성)은 그대로다.
+- **측정 재실행: 없음.** 추론 경로를 바꾸지 않았다.
+  - 데이터셋 경로 가드와 resume 거부는 실데이터로 기능 확인만 했다(스크래치 출력, 2페이지, dococr-cuda).
+  - 그 결과 KDoc v0.2에서 blind 44장과 validation 43장, DocLayNet v0.2에서 blind 52장과 validation 9장이 기본 제외됐다. protocol을 바꾼 resume은 거부됐다.
+- **결과 불변 확인**:
+  - v0.1 run 8개를 재채점한 pages는 바이트 단위로 같다. 요약 값도 같고, `latency_rows` 필드만 추가됐다.
+  - paired 비교의 점 추정·MDE·판정이 같다(beam +4.0pt [+1.9, +6.7], max960 −4.4pt [−7.6, −0.7], DocOCR−공식 GPU 0.0pt). 공식 GPU 비교는 a·b 방향을 바꿔 실행해 CI가 정확히 뒤집힌 값([−2.5, +2.9] ↔ [−2.9, +2.5])으로 나왔다. 값 자체는 같다.
+  - 분할 누수 0, 그룹 drift 0이다. Frozen Baseline 수치는 바뀌지 않았다.
+- **품질 검사 재실행**(`gate-review1/`):
+  - ruff 통과, mypy 87 files
+  - core 288 passed / 10 skipped, ML 305 passed / 7 deselected, model·gpu 7 passed
+  - license 25 / 63 배포판 플래그 0, wheel OK, 모델 해시 8/8
+  - exp validate 문제 0, profiles check 누수 0·drift 0
+  - SAC 차단은 이번에 없었다.
+- **남은 점(미검증)**
+  - KDoc calibration 역할(D1 미확인)은 코드로 막지 않는다. 문서 규칙으로만 막혀 있다. 데이터셋 경로에서도 tuning과 함께 포함된다.
+  - 행에 GT 해시가 없는 이전 run끼리 비교하면 입력 동일성이 "unverified"로 남는다.
+  - 락 경쟁은 스레드 주입 재현과 2프로세스 정상 경쟁으로만 시험했다. 여러 머신이 공유하는 디스크(네트워크 드라이브)에서는 검증하지 않았다.
