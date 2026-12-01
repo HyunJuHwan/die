@@ -338,7 +338,9 @@ def analyze_run(run_dir: Path, system: str, *, receval_dir: Path | None = None,
     if not f.is_file():
         f = run_dir / "pages.jsonl"
     rows = [json.loads(x) for x in f.read_text(encoding="utf-8").splitlines() if x.strip()]
-    rows = [r for r in rows if r["system"] == system]
+    from document_intelligence.evaluation.ocr_profiles import drop_sealed_rows
+
+    rows, sealed_dropped = drop_sealed_rows([r for r in rows if r["system"] == system])
     unstable: dict[str, dict[tuple[str, int], int]] = defaultdict(dict)
     if receval_dir is not None:
         for x in (receval_dir / "lines.jsonl").read_text(encoding="utf-8").splitlines():
@@ -346,7 +348,7 @@ def analyze_run(run_dir: Path, system: str, *, receval_dir: Path | None = None,
                 rr = json.loads(x)
                 unstable[rr["dataset"]][(rr["page"], rr["line"])] = rr["unstable"]
     out: dict[str, Any] = {"system": system, "run": run_dir.name, "source": f.name,
-                           "datasets": {}}
+                           "sealed_rows_dropped": sealed_dropped, "datasets": {}}
     for ds in sorted({r["dataset"] for r in rows}):
         samples = {s.id: s for s in load_samples(ds)}
         rs = [r for r in rows if r["dataset"] == ds]

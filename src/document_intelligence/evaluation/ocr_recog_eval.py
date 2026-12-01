@@ -89,6 +89,13 @@ def evaluate(samples_by_ds: dict[str, list[OCRSample]], groups: dict[tuple[str, 
              out_root: Path | None = None, log: Any = print) -> Path:
     from PIL import Image
 
+    from document_intelligence.evaluation.ocr_profiles import heldout_filter
+
+    # Final Blind pages never enter a recognition-only analysis (review C1); validation pages
+    # come only through the logged ``validation`` profile.
+    samples_by_ds = {d: heldout_filter(d, ss, unseal_blind=None, purpose="profile")[0]
+                     for d, ss in samples_by_ds.items()}
+
     from document_intelligence.ocr.crop import crop_quad
     from document_intelligence.ocr.postprocess import normalize_text
     from document_intelligence.ocr.preprocess import ensure_bgr_u8

@@ -19,7 +19,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from document_intelligence.evaluation.ocr_profiles import profile_groups
+from document_intelligence.evaluation.ocr_profiles import drop_sealed_rows, profile_groups
 from document_intelligence.evaluation.stats import (
     DEFAULT_BOOT,
     DEFAULT_SEED,
@@ -78,28 +78,73 @@ METRICS: dict[str, tuple[Extractor, bool]] = {
 }
 
 
-def _load_rows(spec: str) -> tuple[str, dict[tuple[str, str], dict[str, Any]]]:
+class InputMismatchError(ValueError):
+    """The two runs were not measured on the same inputs (image, GT or profile)."""
+
+
+def _run_profile_sha(spec: str) -> str | None:
+    run = Path(spec.rpartition(":")[0]) / "run.json"
+    try:
+        meta = json.loads(run.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    prof = (meta.get("baseline_meta") or {}).get("profile") or {}
+    sha = prof.get("sha256")
+    return str(sha) if sha else None
+
+
+def check_same_inputs(ra: dict[tuple[str, str], dict[str, Any]],
+                      rb: dict[tuple[str, str], dict[str, Any]], keys: list[tuple[str, str]],
+                      prof_a: str | None, prof_b: str | None) -> dict[str, Any]:
+    """Refuse to compare pages whose image or GT hash differs between the runs, or runs made
+    from different versions of the same profile. Runs written before rows carried hashes
+    (v0.1) are compared but reported as unverified for those fields."""
+    bad: list[str] = []
+    checked = {"image": 0, "gt": 0}
+    for k in keys:
+        for f, name in (("image_sha256", "image"), ("gt_sha256", "gt")):
+            va, vb = ra[k].get(f), rb[k].get(f)
+            if va and vb:
+                checked[name] += 1
+                if va != vb:
+                    bad.append(f"{k[0]}/{k[1]}: {name} hash differs")
+    if prof_a and prof_b and prof_a != prof_b:
+        bad.append(f"profile manifest differs ({prof_a[:12]} vs {prof_b[:12]})")
+    if bad:
+        raise InputMismatchError("runs are not on the same inputs: " + "; ".join(bad[:5]))
+    return {"pages": len(keys), "image_hash_checked": checked["image"],
+            "gt_hash_checked": checked["gt"],
+            "profile_sha256_checked": bool(prof_a and prof_b),
+            "unverified": checked["image"] < len(keys) or checked["gt"] < len(keys)}
+
+
+def _load_rows(spec: str, unseal_reason: str | None = None
+               ) -> tuple[str, dict[tuple[str, str], dict[str, Any]]]:
     run, _, system = spec.rpartition(":")
     rd = Path(run)
     f = rd / "pages.v0.2.jsonl"
     if not f.is_file():
         f = rd / "pages.jsonl"
-    rows = {}
+    found = []
     with f.open(encoding="utf-8") as fh:
         for line in fh:
             r = json.loads(line)
             if r["system"] == system:
-                rows[(r["dataset"], r["id"])] = r
-    return system, rows
+                found.append(r)
+    kept, _ = drop_sealed_rows(found, unseal_reason)  # Final Blind rows only when unsealed
+    return system, {(r["dataset"], r["id"]): r for r in kept}
 
 
 def compare(a_spec: str, b_spec: str, dataset: str, metric: str, profile: str = "legacy_full",
-            *, n_boot: int = DEFAULT_BOOT, seed: int = DEFAULT_SEED) -> dict[str, Any]:
+            *, n_boot: int = DEFAULT_BOOT, seed: int = DEFAULT_SEED,
+            unseal_reason: str | None = None) -> dict[str, Any]:
     ext, lower_better = METRICS[metric]
-    sa, ra = _load_rows(a_spec)
-    sb, rb = _load_rows(b_spec)
+    sa, ra = _load_rows(a_spec, unseal_reason)
+    sb, rb = _load_rows(b_spec, unseal_reason)
     groups = profile_groups(profile)
     keys = sorted(k for k in ra.keys() & rb.keys() if k[0] == dataset)
+    identity = check_same_inputs(ra, rb, keys, _run_profile_sha(a_spec),
+                                 _run_profile_sha(b_spec))
     g, na, da, nb, db = [], [], [], [], []
     skipped = 0
     for k in keys:
@@ -116,7 +161,10 @@ def compare(a_spec: str, b_spec: str, dataset: str, metric: str, profile: str = 
     only_a = sum(1 for k in ra if k[0] == dataset and k not in rb)
     only_b = sum(1 for k in rb if k[0] == dataset and k not in ra)
     improved = None
-    if res.get("diff") is not None:
+    if res.get("insufficient_groups") and res.get("diff") is not None:
+        res["verdict"] = (f"inconclusive: insufficient groups (n={res['groups']} < "
+                          f"{res.get('min_groups')})")
+    elif res.get("diff") is not None:
         lo, hi = res["ci"]
         improved = (hi < 0) if lower_better else (lo > 0)
         worse = (lo > 0) if lower_better else (hi < 0)
@@ -126,7 +174,8 @@ def compare(a_spec: str, b_spec: str, dataset: str, metric: str, profile: str = 
     return {"a": sa, "b": sb, "dataset": dataset, "metric": metric,
             "lower_is_better": lower_better, "profile_for_groups": profile,
             "pages_paired": len(g), "pages_only_in_a": only_a, "pages_only_in_b": only_b,
-            "pages_skipped": skipped, "clusters": cluster_sizes(g), **res}
+            "pages_skipped": skipped, "clusters": cluster_sizes(g),
+            "input_identity": identity, **res}
 
 
 def diff_runs(run_a: Path, sys_a: str, run_b: Path, sys_b: str | None = None

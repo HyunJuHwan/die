@@ -446,14 +446,105 @@ def profile_groups(name: str) -> dict[tuple[str, str], str]:
 
 
 def log_heldout_access(profile: str, run_id: str, purpose: str, systems: list[str]) -> None:
+    _append_access({"scope": f"profile:{profile}", "profile": profile,
+                    "profile_sha256": profile_sha256(profile), "run_id": run_id,
+                    "purpose": purpose, "systems": systems})
+
+
+def _append_access(rec: dict[str, Any]) -> None:
     from datetime import UTC, datetime
 
     HELDOUT_LOG.parent.mkdir(parents=True, exist_ok=True)
-    rec = {"at": datetime.now(UTC).isoformat(timespec="seconds"), "profile": profile,
-           "profile_sha256": profile_sha256(profile), "run_id": run_id, "purpose": purpose,
-           "systems": systems}
+    rec = {"at": datetime.now(UTC).isoformat(timespec="seconds"), **rec}
     with HELDOUT_LOG.open("a", encoding="utf-8", newline="\n") as fh:
         fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+
+# ------------------------------------------------------------- held-out guard (review C1)
+
+SEALED_ROLES = {"blind"}  # Final Blind Test: never used unless explicitly unsealed
+LOGGED_ROLES = {"validation"}  # adoption decisions: every use needs a purpose and is logged
+_ROLE_CACHE: dict[tuple[str, float], dict[tuple[str, str], str]] = {}
+
+
+def role_index() -> dict[tuple[str, str], str]:
+    """(dataset, id) -> role from the committed split file (cached per file mtime)."""
+    p = SPLITS_FILE
+    try:
+        key = (str(p), p.stat().st_mtime)
+    except FileNotFoundError:
+        return {}
+    if key not in _ROLE_CACHE:
+        sp = json.loads(p.read_text(encoding="utf-8"))
+        _ROLE_CACHE.clear()
+        _ROLE_CACHE[key] = {(e["dataset"], e["id"]): e["role"] for e in sp["entries"]}
+    return _ROLE_CACHE[key]
+
+
+def heldout_filter(dataset: str, samples: list[OCRSample], *, unseal_blind: str | None,
+                   purpose: str | None) -> tuple[list[OCRSample], dict[str, int], list[str]]:
+    """Guard for every path that loads a whole dataset by name (not through a profile).
+
+    Pages whose split role is sealed (``blind``) are dropped unless ``unseal_blind`` gives a
+    reason; logged roles (``validation``) are dropped unless a ``purpose`` is given. Returns
+    (kept samples, {role: excluded count}, roles that were included and must be logged)."""
+    roles = role_index()
+    kept: list[OCRSample] = []
+    excluded: dict[str, int] = {}
+    included: set[str] = set()
+    for s in samples:
+        role = roles.get((dataset, s.id))
+        allowed = ((role not in SEALED_ROLES or bool(unseal_blind))
+                   and (role not in LOGGED_ROLES or bool(purpose)))
+        if allowed:
+            kept.append(s)
+            if role in SEALED_ROLES | LOGGED_ROLES:
+                included.add(str(role))
+        else:
+            excluded[str(role)] = excluded.get(str(role), 0) + 1
+    return kept, excluded, sorted(included)
+
+
+def log_dataset_access(dataset: str, roles: list[str], run_id: str, purpose: str,
+                       systems: list[str]) -> None:
+    for role in roles:
+        _append_access({"scope": f"dataset:{dataset}:{role}", "run_id": run_id,
+                        "purpose": purpose, "systems": systems,
+                        "splits_sha256": file_sha256(SPLITS_FILE)})
+
+
+def drop_sealed_rows(rows: list[dict[str, Any]], unseal_reason: str | None = None
+                     ) -> tuple[list[dict[str, Any]], int]:
+    """Analysis entry points (compare, error analysis, rescore views) never read sealed
+    (Final Blind) rows unless an unseal reason is given."""
+    if unseal_reason:
+        return rows, 0
+    roles = role_index()
+    kept = [r for r in rows if roles.get((r["dataset"], r["id"])) not in SEALED_ROLES]
+    return kept, len(rows) - len(kept)
+
+
+def assert_not_sealed(dataset: str, sample_id: str) -> None:
+    if role_index().get((dataset, sample_id)) in SEALED_ROLES:
+        raise PermissionError(f"{dataset}/{sample_id} belongs to the sealed Final Blind Test")
+
+
+def group_drift(entries: list[dict[str, Any]]) -> list[tuple[str, str, str, str]]:
+    """Entries whose committed group no longer equals the group recomputed from the data with
+    the current normalisation rules (review M7): (dataset, id, committed, current)."""
+    by_ds: dict[str, dict[str, OCRSample]] = {}
+    out: list[tuple[str, str, str, str]] = []
+    for e in entries:
+        ds = e["dataset"]
+        if ds not in by_ds:
+            by_ds[ds] = {s.id: s for s in load_samples(ds)}
+        s = by_ds[ds].get(e["id"])
+        if s is None:
+            continue
+        cur = group_of(s)
+        if cur != e["group"]:
+            out.append((ds, e["id"], e["group"], cur))
+    return out
 
 
 __all__ = ["build_profiles", "build_splits", "leakage_report", "load_profile", "write_all"]

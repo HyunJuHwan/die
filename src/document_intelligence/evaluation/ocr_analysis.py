@@ -69,13 +69,15 @@ def align_ops(ref: str, hyp: str) -> list[tuple[str, str | None, str | None]]:
 
 
 def _rows(run_dir: Path, system: str) -> list[dict[str, Any]]:
+    from document_intelligence.evaluation.ocr_profiles import drop_sealed_rows
+
     out = []
     with (run_dir / "pages.jsonl").open(encoding="utf-8") as fh:
         for line in fh:
             r = json.loads(line)
             if r["system"] == system:
                 out.append(r)
-    return out
+    return drop_sealed_rows(out)[0]  # Final Blind rows are never analysed (review C1)
 
 
 def analyze(run_dir: Path, system: str, charset_chars: set[str] | None = None

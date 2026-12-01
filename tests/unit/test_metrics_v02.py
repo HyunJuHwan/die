@@ -110,7 +110,8 @@ def test_correction_outcomes_false_correction_rate() -> None:
 
 
 def test_group_bootstrap_ratio_degenerate_is_exact() -> None:
-    r = group_bootstrap_ratio(["g1", "g2", "g3"], [1, 2, 3], [2, 4, 6], n_boot=500)
+    g = [f"g{i}" for i in range(5)]
+    r = group_bootstrap_ratio(g, [1, 2, 3, 4, 5], [2, 4, 6, 8, 10], n_boot=500)
     assert r["estimate"] == 0.5 and r["ci"] == [pytest.approx(0.5), pytest.approx(0.5)]
 
 
@@ -137,14 +138,16 @@ def test_paired_bootstrap_noise_includes_zero_and_is_deterministic() -> None:
 
 
 def test_bootstrap_resamples_groups_not_units() -> None:
-    # one group with 10 identical units must behave like one unit: with 2 groups the CI of a
-    # ratio spans both group values; treating units as independent would shrink it.
-    groups = ["big"] * 10 + ["small"]
-    num = [1] * 10 + [0]
-    den = [1] * 11
+    # one group with 20 identical units must behave like one unit. With 5 groups (one big
+    # with ratio 1, four small with ratio 0) the replicate whose draw contains no "big" group
+    # has ratio 0 and the one with only "big" has ratio 1, so the 95% CI is wide; treating the
+    # 24 units as independent would give a narrow interval around 20/24.
+    groups = ["big"] * 20 + ["s1", "s2", "s3", "s4"]
+    num = [1] * 20 + [0] * 4
+    den = [1] * 24
     r = group_bootstrap_ratio(groups, num, den, n_boot=4000, seed=0)
-    assert r["groups"] == 2
-    assert r["ci"][0] == pytest.approx(0.0) and r["ci"][1] == pytest.approx(1.0)
+    assert r["groups"] == 5
+    assert r["ci"][0] == pytest.approx(0.0) and r["ci"][1] > 0.9
 
 
 def test_mde_formula_and_cluster_sizes() -> None:

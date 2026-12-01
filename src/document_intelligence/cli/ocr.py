@@ -70,8 +70,10 @@ def _cmd_run(args: argparse.Namespace) -> int:
 
 def _gt_for(spec: str) -> list[GTLineBox]:
     from document_intelligence.evaluation.ocr_data import load_samples
+    from document_intelligence.evaluation.ocr_profiles import assert_not_sealed
 
     ds, sid = spec.split(":", 1)
+    assert_not_sealed(ds, sid)  # the Final Blind Test GT is never shown (review C1)
     s = next(x for x in load_samples(ds) if x.id == sid)
     from document_intelligence.evaluation.metrics.ocr import GTLineBox
 
@@ -143,8 +145,10 @@ def _cmd_profiles(args: argparse.Namespace) -> int:
             print(json.dumps({"profile": name, "ok": False, "error": str(e)}))
     sp = json.loads(op.SPLITS_FILE.read_text(encoding="utf-8"))
     rep = op.leakage_report(sp["entries"])
-    print(json.dumps({"leakage_violations": rep["violations"]}))
-    return 1 if bad or rep["violations"] else 0
+    drift = op.group_drift(sp["entries"])  # committed groups vs current normalisation (M7)
+    print(json.dumps({"leakage_violations": rep["violations"], "group_drift": len(drift),
+                      "group_drift_examples": drift[:5]}))
+    return 1 if bad or rep["violations"] or drift else 0
 
 
 def _cmd_compare(args: argparse.Namespace) -> int:
@@ -152,6 +156,7 @@ def _cmd_compare(args: argparse.Namespace) -> int:
 
     for m in args.metric.split(","):
         print(json.dumps(compare(args.a, args.b, args.dataset, m, args.profile,
+                                 unseal_reason=args.unseal_blind,
                                  n_boot=args.n_boot, seed=args.seed), ensure_ascii=False))
     return 0
 
@@ -202,7 +207,8 @@ def _cmd_rescore(args: argparse.Namespace) -> int:
     for d in args.run_dir:
         if args.protocol:  # additive: original files are not modified
             print(json.dumps({"run": Path(d).name, "protocol": args.protocol,
-                              **rescore_protocol(Path(d), args.protocol)}))
+                              **rescore_protocol(Path(d), args.protocol,
+                                                 allow_mismatch=args.allow_mismatch)}))
         elif args.reason:
             print(json.dumps({"run": Path(d).name, **rescore_run(Path(d), args.reason)}))
         else:
@@ -302,6 +308,7 @@ def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     cp.add_argument("--profile", default="legacy_full", help="source of document groups")
     cp.add_argument("--n-boot", type=int, default=10_000)
     cp.add_argument("--seed", type=int, default=20261201)
+    cp.add_argument("--unseal-blind", help="reason; include Final Blind rows (final report only)")
     cp.set_defaults(func=_cmd_compare)
 
     re_ = osub.add_parser("receval", help="recognition-only eval on GT crops (+ jitter)")
@@ -324,6 +331,8 @@ def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     rs = osub.add_parser("rescore", help="recompute metrics of finished runs (no inference)")
     rs.add_argument("run_dir", nargs="+")
     rs.add_argument("--reason", help="required when correcting a metric (in-place rescore)")
+    rs.add_argument("--allow-mismatch", action="store_true",
+                    help="write even if stored v0.1 metrics change (mismatches recorded)")
     rs.add_argument("--protocol", choices=["v0.1", "v0.2"],
                     help="score under this protocol into pages/summary.<protocol>.* "
                          "(originals untouched)")
