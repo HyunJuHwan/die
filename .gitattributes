@@ -27,3 +27,6 @@
 *.woff  binary
 *.woff2 binary
 *.zip   binary
+
+# 주인이 작성한 기준 문서 원문(docs/plans/)은 바이트 그대로 보존한다(CRLF 원본, 줄바꿈 변환 금지).
+docs/plans/** -text

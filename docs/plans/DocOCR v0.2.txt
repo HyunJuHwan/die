@@ -1,0 +1,1123 @@
+# Next Milestone — DocOCR v0.2: Adaptive OCR Research & Optimization
+
+## 1. Project Mission
+
+본 프로젝트는 단순한 OCR 라이브러리가 아닌 독립적인 Multilingual Document Intelligence Engine 개발을 목표로 한다.
+
+핵심 개발 방향:
+
+- Korean-first, Multilingual Architecture
+- Local-first Document Intelligence
+- Evidence-grounded Document Understanding
+- Resource-aware AI Inference
+- Adaptive OCR Pipeline
+- Independent Core Technology
+
+장기적인 프로젝트 목적:
+
+- OCR Core Engineer 역량 확보
+- 컴퓨터 비전 및 AI 모델 연구
+- 독자적인 OCR 알고리즘 개발
+- C++ Native Engine 개발
+- 오픈소스 기여
+- 상업적 활용 및 사업화
+- 기업용 Document AI 및 RAG 전처리 솔루션 개발
+
+기존 프로젝트의 연구 방향, 아키텍처, 라이선스 정책 및 개발 규칙을 유지한다.
+
+이번 Milestone에서는 기능의 양보다 실제 측정 가능한 정확도, 처리 속도, 메모리 효율성 및 신뢰도 개선에 집중한다.
+
+## 2. Current State Inspection
+
+먼저 실제 저장소의 상태를 확인한다.
+
+- CLAUDE.md
+- AGENTS.md
+- ROADMAP
+- ARCHITECTURE
+- ADR
+- RESEARCH
+- COMPETITIVE_RESEARCH
+- 기존 Checkpoint 및 작업 기록
+- OCR Pipeline
+- Model Adapter
+- Evaluation Harness
+- Benchmark Report
+- Git 상태
+- 테스트 결과
+- 현재 실행 중인 실험
+
+기존 작업을 불필요하게 재작성하지 않는다.
+
+DocOCR v0.1의 완료 여부를 실제 코드와 실행 결과로 판단한다.
+
+이전 작업에서 이미 완료된 항목은 재사용한다.
+
+문서에 완료라고 표시되어 있더라도 실제 구현과 테스트가 없는 경우 완료로 간주하지 않는다.
+
+## 3. Development Environment
+
+현재 개발 환경:
+
+- OS: Windows 11
+- CPU: Intel Core i7-14700F
+- CPU Cores: 20
+- CPU Threads: 28
+- RAM: 32GB
+- GPU: NVIDIA GeForce RTX 3050 8GB
+- Storage: 932GB
+- Python Core Environment: 3.13
+- ML / Reference Environment: Python 3.12
+
+기존 RAM 16GB 환경을 기준으로 작성된 문서 및 전략이 남아 있다면 수정한다.
+
+실행 환경:
+
+- `.venv`: Core Engine
+- `.venv-ml`: ONNX Runtime CUDA / PyTorch
+- `.venv-ref`: Official PaddleOCR CPU
+- `.venv-ref-gpu`: Official PaddleOCR GPU, 구축 여부 확인
+
+시스템 CUDA Toolkit, cuDNN, NVIDIA Driver, 전역 환경변수는 사용자 승인 없이 변경하지 않는다.
+
+기존 승인된 다운로드 및 라이선스 정책을 유지한다.
+
+유료 API, 원격 GPU, 대규모 학습 및 데이터 다운로드는 별도 승인 없이 진행하지 않는다.
+
+## 4. Stage A — Finalize and Freeze DocOCR v0.1
+
+최적화 작업을 시작하기 전에 재현 가능한 Baseline을 확보한다.
+
+다음 비교 경로의 완료 여부를 확인한다.
+
+- Official PaddleOCR CPU
+- Official PaddleOCR GPU
+- DocOCR CPU
+- DocOCR CUDA
+- RapidOCR CPU
+- RapidOCR GPU
+
+RapidOCR은 동일한 모델 가중치, 문자 사전 및 비교 가능한 실행 설정을 사용할 수 있는 경우 추가한다.
+
+동일 모델 사용이 불가능하면 모델 성능과 Runtime 성능 비교를 분리한다.
+
+공식 PaddleOCR GPU 실행이 환경 제약으로 불가능한 경우 그 이유를 기록하고 미측정으로 표시한다.
+
+환경 구축 문제 때문에 전체 연구를 무기한 중단하지 않는다.
+
+현재 실행 중인 벤치마크의 결과를 보존한다.
+
+Baseline 기록 항목:
+
+- Git Commit
+- Model Revision
+- Model Weight Hash
+- Dictionary Hash
+- Dataset Revision
+- Dataset Manifest
+- Runtime Version
+- Execution Provider
+- Hardware
+- Precision
+- Configuration
+- Preprocessing Parameters
+- Postprocessing Parameters
+- Random Seed
+- Evaluation Protocol
+
+공식 PaddleOCR CPU의 oneDNN 비활성화 문제를 성능 보고서에 명시한다.
+
+공식 구현체보다 빠르다는 주장은 동일한 장치 및 비교 가능한 조건에서 검증된 경우에만 사용한다.
+
+## 5. Existing Baseline Findings
+
+이전 비교 실험에서 다음 중간 결과가 관찰되었다.
+
+| Dataset | Official Det H | DocOCR Det H | Official E2E H | DocOCR E2E H | Official Line CER | DocOCR Line CER |
+|---|---:|---:|---:|---:|---:|---:|
+| Smoke | 0.754 | 0.745 | 0.558 | 0.569 | 0.119 | 0.117 |
+| DocLayNet | 0.785 | 0.788 | 0.571 | 0.572 | 0.182 | 0.181 |
+
+추가 관찰:
+
+- Smoke 줄 단위 인식 결과 일치율: 89%
+- DocLayNet 줄 단위 인식 결과 일치율: 94%
+- Bounding Box 차이: 약 1~2px
+- Bounding Box IoU: 약 0.96
+- 미세한 Crop 경계 차이에도 일부 Recognition 결과가 달라지는 현상
+
+위 결과는 Preview이며 최종 Baseline으로 사용하지 않는다.
+
+실제 완료된 전체 실험 결과로 갱신한다.
+
+Crop Boundary Sensitivity를 주요 연구 가설로 등록한다.
+
+아직 Crop 차이가 Recognition 불일치의 원인이라고 확정하지 않는다.
+
+## 6. Competitive Research
+
+다음 프로젝트를 연구 및 비교 대상으로 사용한다.
+
+### OCR / Native Runtime
+
+- https://github.com/PaddlePaddle/PaddleOCR
+- https://github.com/RapidAI/RapidOCR
+- https://github.com/RapidAI/RapidOCRLite
+- https://github.com/Topdu/OpenOCR
+
+### Document Intelligence
+
+- https://github.com/docling-project/docling
+- https://github.com/docling-project/docling-core
+- https://github.com/docling-project/docling-graph
+- https://github.com/docling-project/docling-pipelines
+- https://github.com/pymupdf/PyMuPDF
+- https://github.com/pymupdf/pymupdf4llm
+
+### Semantic Processing
+
+- https://github.com/microsoft/Recognizers-Text
+- https://github.com/google/langextract
+
+### Commercial References
+
+- ePapyrus TextSense
+- Upstage Document AI
+- Reducto
+
+공개 저장소, 공식 문서, 논문 및 실제 구현을 기반으로 조사한다.
+
+경쟁 제품의 공개 기능과 내부 구현이 확인되지 않은 기능을 구분한다.
+
+기존 경쟁 기술에서 이미 해결한 문제를 새로운 독자 기술이라고 주장하지 않는다.
+
+RapidOCR 및 RapidOCRLite에서는 다음 항목을 집중적으로 조사한다.
+
+- DB Detection Postprocessing
+- Polygon Scoring
+- Polygon Unclip
+- Coordinate Rounding
+- Perspective Transform
+- Resize
+- Interpolation
+- Padding
+- Normalization
+- Numerical Parity
+- CPU/GPU Parity
+- Cross-platform Parity
+- Memory Management
+
+OpenOCR에서는 다음 연구 주제를 조사한다.
+
+- CTC Recognition
+- SVTR 계열
+- Recognition Decoder
+- Script-aware Recognition
+- Multilingual Recognition
+- ScriptMoE
+- Synthetic Text Data
+
+연구 대상의 실제 구현 여부, 모델 지원 범위, 논문, 버전 및 라이선스를 확인한다.
+
+코드, 모델 가중치, 학습 데이터, 의존성의 라이선스는 각각 독립적으로 검토한다.
+
+허용되지 않은 라이선스의 코드를 제품 코드에 복사하지 않는다.
+
+## 7. Research Methodology
+
+모든 성능 개선은 다음 연구 절차를 따른다.
+
+1. 문제 발견
+2. Baseline 측정
+3. 오류 및 병목 분석
+4. 경쟁 기술 조사
+5. 관련 논문 및 공식 구현 분석
+6. 개선 가설 수립
+7. 실험 설계
+8. 독립적인 실험 코드 구현
+9. 동일 조건 비교
+10. Ablation Study
+11. 결과 분석
+12. 채택 또는 제외 결정
+13. Regression Test
+14. 연구 기록
+
+실제 측정 없이 성능 개선을 주장하지 않는다.
+
+여러 개선사항을 동시에 적용하기 전에 각각의 효과를 측정한다.
+
+실험 실패 역시 연구 결과로 기록한다.
+
+## 8. Benchmark Infrastructure Optimization
+
+전체 벤치마크를 모든 실험에서 반복하지 않는다.
+
+다음 평가 프로필을 구성한다.
+
+### Smoke Profile
+
+- 초기 후보: 5~10페이지
+- 코드 변경 후 기능 검증
+- 빠른 Regression Test
+
+### Development Profile
+
+- 초기 후보: 30~50페이지
+- 한국어, 영어, 혼합 언어
+- 대표적인 오류 유형 포함
+- 알고리즘 및 파라미터 탐색
+- GPU 실행 우선
+
+### Full Profile
+
+- 승인된 전체 평가 데이터셋
+- 최종 정확도 검증
+- Release Candidate 비교
+- CPU/GPU 최종 성능 측정
+
+실제 데이터셋의 규모와 특성에 따라 프로필의 크기를 결정한다.
+
+각 프로필은 고정된 Dataset Manifest를 사용한다.
+
+추가 구현 또는 검증 항목:
+
+- Prediction Cache
+- Checkpoint
+- Resume
+- Model Session Reuse
+- 중복 실행 방지
+- 문서별 처리 시간
+- 단계별 진행률
+- 실험 실패 후 재개
+- 결과 자동 집계
+
+캐시 키에는 모델, 입력, Runtime, 코드 버전, 전후처리 설정 및 Precision을 포함한다.
+
+캐시된 결과는 정확도 평가에 활용할 수 있지만 신규 추론 속도 측정에는 사용하지 않는다.
+
+CPU와 GPU 성능 측정 중 자원 경쟁이 발생하지 않도록 한다.
+
+## 9. Experiment Registry
+
+기존 구조를 확인하고 필요하면 다음 구조를 추가한다.
+
+```
+experiments/
+  registry.yaml
+  EXP-001-adaptive-preprocessing/
+  EXP-002-detection-optimization/
+  EXP-003-text-rectification/
+  EXP-004-ctc-decoding/
+  EXP-005-dynamic-batching/
+  EXP-006-aspect-ratio-bucketing/
+  EXP-007-onnx-runtime/
+  EXP-008-quantization/
+  EXP-009-adaptive-resolution/
+  EXP-010-confidence-calibration/
+  EXP-011-adaptive-retry/
+```
+
+각 실험은 다음 정보를 기록한다.
+
+- Experiment ID
+- Hypothesis
+- References
+- Baseline Commit
+- Model Revision
+- Dataset Revision
+- Hardware
+- Runtime
+- Configuration
+- Metrics
+- Result
+- Failure Analysis
+- Adoption Decision
+- Reproduction Command
+
+기존 실험 관리 기능이 존재하면 재사용한다.
+
+## 10. OCR Error Analysis
+
+최적화를 시작하기 전에 실제 OCR 실패 사례를 분석한다.
+
+오류 분류:
+
+- Missing Text Detection
+- False Positive Detection
+- Incorrect Bounding Polygon
+- Incorrect Reading Order
+- Character Substitution
+- Character Insertion
+- Character Deletion
+- Korean Jamo Error
+- Number Recognition Error
+- Mixed-language Recognition Error
+- Rotated Text Error
+- Small Text Error
+- Low-resolution Text Error
+- Crop Boundary Error
+- Character Truncation
+- Adjacent Text Contamination
+- Unicode Normalization Error
+- Incorrect CTC Decoding
+
+한국어 음절 단위 CER와 자모 단위 CER를 구분한다.
+
+언어별, 문자 체계별, 문서 유형별, 이미지 품질별로 결과를 분석한다.
+
+각 오류 사례를 원본 문서 및 이미지 좌표와 연결한다.
+
+대표 실패 사례를 시각화한다.
+
+오류 빈도와 개선 가능성을 기준으로 연구 우선순위를 결정한다.
+
+## 11. EXP-003 — Crop Boundary Sensitivity & Numerical Parity
+
+현재 발견한 문제를 우선 연구한다.
+
+다음 세 가지 연구 목표를 구분한다.
+
+### A. Numerical Parity
+
+공식 구현체와 DocOCR의 동일 조건 실행 결과를 비교한다.
+
+### B. Accuracy Optimization
+
+공식 구현체의 재현을 넘어 더 정확한 Crop 및 Recognition 방법을 연구한다.
+
+### C. Cross-platform Parity
+
+향후 Python, C++, CPU, CUDA 간 결과 일관성을 확보할 수 있는 검증 체계를 구축한다.
+
+다음 항목의 차이를 단계별로 분석한다.
+
+- Detection Probability Map
+- Bounding Polygon
+- Coordinate Rounding
+- Quadrilateral Ordering
+- Perspective Transform
+- Crop Boundary
+- Resize
+- Interpolation
+- Padding
+- Normalization
+- Input Tensor
+- Recognition Logits
+- CTC Decoding
+
+가능한 경우 다음 Golden Artifact를 저장한다.
+
+- Detection Map
+- Detection Polygon
+- Crop Image
+- Preprocessed Tensor
+- Recognition Output
+- Decoded Text
+
+동일 Crop Image와 동일 Input Tensor를 양쪽 Recognition Runtime에 전달하여 원인을 분리한다.
+
+### EXP-003-A: Official vs DocOCR Crop Parity
+
+동일 좌표에서 Crop 결과가 어떻게 달라지는지 비교한다.
+
+### EXP-003-B: Coordinate Rounding
+
+Floor, Ceil, Round 및 좌표 정밀도에 따른 영향을 분석한다.
+
+### EXP-003-C: Fixed Padding
+
+0/1/2/4/8px 경계 확장을 초기 비교 후보로 사용한다.
+
+### EXP-003-D: Relative Padding
+
+문자 높이 및 영역 크기에 비례하는 Padding을 연구한다.
+
+### EXP-003-E: Adaptive Padding
+
+다음 정보를 기반으로 Crop 범위를 조정한다.
+
+- Text Height
+- Aspect Ratio
+- Image Quality
+- Detection Confidence
+- Recognition Confidence
+- Neighboring Text Distance
+- Script Characteristics
+
+### EXP-003-F: Interpolation
+
+Nearest, Linear, Cubic, Area 등의 보간 방식과 Resize 결과를 비교한다.
+
+### EXP-003-G: Asymmetric Padding
+
+상하좌우를 동일하게 확장하는 방식과 비대칭 확장 방식을 비교한다.
+
+### EXP-003-H: Crop Candidate Selection
+
+여러 Crop 후보 중 최적 결과를 선택하는 전략을 연구한다.
+
+높은 Recognition Confidence만으로 정답이라고 판단하지 않는다.
+
+추가 추론 비용과 실제 정확도 개선을 함께 평가한다.
+
+Recognition용 Crop 영역과 최종 출력 Bounding Polygon을 분리하여 관리한다.
+
+인접 문자 영역이 Crop에 포함되는 문제를 분석한다.
+
+## 12. EXP-001 — Adaptive Image Preprocessing
+
+다음 기법을 비교한다.
+
+- Grayscale
+- Global Thresholding
+- Otsu Thresholding
+- Adaptive Thresholding
+- CLAHE
+- Gaussian Denoising
+- Median Filtering
+- Bilateral Filtering
+- Morphological Operations
+- Sharpening
+- Deskew
+
+모든 전처리를 무조건 적용하지 않는다.
+
+다음 이미지 특성에 따른 선택 전략을 연구한다.
+
+- Blur
+- Contrast
+- Brightness
+- Noise
+- Resolution
+- Text Size
+- Background Complexity
+
+모델의 학습 분포를 훼손하여 정확도가 악화되는 경우도 기록한다.
+
+목표는 고정된 전처리 방식이 아니라 입력 품질에 따른 Adaptive Preprocessing이다.
+
+## 13. EXP-002 — Text Detection Optimization
+
+Detection 모델의 실제 출력과 후처리 구조를 분석한다.
+
+연구 대상:
+
+- Detection Threshold
+- Box Threshold
+- Unclip Ratio
+- Minimum Box Size
+- Contour Extraction
+- Polygon Scoring
+- Small Text Detection
+- Overlapping Region Handling
+- Polygon Simplification
+
+임계값 탐색에는 Tuning Dataset만 사용한다.
+
+Held-out Test Dataset을 파라미터 탐색에 사용하지 않는다.
+
+Precision, Recall, Hmean, Localization Error, 처리 시간을 비교한다.
+
+## 14. EXP-004 — Intelligent Recognition Decoding
+
+Recognition 모델의 실제 출력 구조를 먼저 확인한다.
+
+CTC 기반 모델인 경우 다음을 비교한다.
+
+- Greedy Decoding
+- Prefix Beam Search
+- Confidence-based Selective Beam Search
+
+다음 원리를 분석한다.
+
+- CTC Blank Token
+- Repeated Character Handling
+- Sequence Probability
+- Log Probability
+- Prefix Probability
+- Beam Pruning
+
+단순 문자열 Beam Search와 CTC Prefix Beam Search를 구분한다.
+
+언어별 사전이나 Language Model 사용 시 별도의 라이선스 및 정확도 평가를 수행한다.
+
+숫자, 고유명사, 제품명, 혼합 언어에서 문맥 모델에 의한 잘못된 수정이 발생하는지 분석한다.
+
+OCR 원문을 추측으로 덮어쓰지 않는다.
+
+향후 DocSemantic과 연결할 수 있도록 Recognition 결과와 의미 추론 결과를 분리한다.
+
+## 15. EXP-005 — Dynamic Recognition Batching
+
+모델의 입력 Shape와 Batch 지원 범위를 확인한다.
+
+다음을 비교한다.
+
+- Single Crop Inference
+- Fixed Batch
+- Dynamic Batch
+- Memory-aware Batch
+
+RTX 3050 8GB 환경에서 실제 최적 Batch Size를 측정한다.
+
+평가 항목:
+
+- Recognition Latency
+- End-to-End Latency
+- Throughput
+- Peak VRAM
+- Peak RAM
+- OOM Frequency
+
+배치 크기가 클수록 항상 효율적이라고 가정하지 않는다.
+
+## 16. EXP-006 — Aspect Ratio Bucketing
+
+텍스트 Crop의 가로세로 비율과 입력 Tensor 크기를 분석한다.
+
+다음을 비교한다.
+
+- Fixed Width Padding
+- Dynamic Width
+- Aspect Ratio Bucketing
+
+불필요한 Padding 및 연산량을 감소시킬 수 있는지 검증한다.
+
+모델의 입력 Shape 및 Export 제한을 확인한다.
+
+Recognition 정확도와 배치 효율성의 관계를 분석한다.
+
+## 17. EXP-007 — ONNX Runtime Optimization
+
+다음 기술을 조사하고 실제 적용 가능성을 검증한다.
+
+- Graph Optimization
+- Session Reuse
+- Thread Configuration
+- Memory Arena
+- Execution Provider Configuration
+- I/O Binding
+- CPU/GPU Transfer Reduction
+- Buffer Reuse
+- Tensor Allocation
+- CUDA Synchronization
+- CPU Oversubscription
+
+CPU와 CUDA 실행 경로를 분리하여 평가한다.
+
+CPU Thread 설정은 실제 측정을 통해 선정한다.
+
+P-core/E-core 특성이 성능에 미치는 영향도 필요시 조사한다.
+
+CUDA Execution Provider가 표시되는 것만으로 실제 GPU 실행을 성공했다고 판단하지 않는다.
+
+CPU Fallback 및 Host/Device Transfer를 확인한다.
+
+단계별 Profiling으로 최적화 전후의 병목 변화를 기록한다.
+
+## 18. EXP-008 — Model Quantization
+
+승인된 모델을 대상으로 다음 정밀도를 비교한다.
+
+- FP32
+- FP16
+- INT8
+
+정적 및 동적 양자화의 차이를 조사한다.
+
+Calibration Dataset이 필요한 경우 상업적 이용 조건이 확인된 데이터를 사용한다.
+
+Execution Provider, 모델 연산자 및 Hardware 호환성을 검증한다.
+
+지원하지 않는 Quantization을 강제로 적용하지 않는다.
+
+평가 항목:
+
+- Model Size
+- CER
+- Hmean
+- Latency
+- Throughput
+- RAM
+- VRAM
+
+Detection과 Recognition 모델의 양자화 영향을 별도로 분석한다.
+
+## 19. EXP-009 — Adaptive Resolution
+
+문서 및 문자 영역의 특성에 따라 해상도를 선택하는 전략을 연구한다.
+
+- Fixed Resolution
+- Dynamic Resolution
+- Small-text-aware Resolution
+- Region-specific Resolution
+- Confidence-based High-resolution Retry
+
+작은 문자를 읽기 위해 모든 페이지의 해상도를 높이는 비효율적인 방식을 피한다.
+
+해상도와 정확도, 처리 시간의 Pareto Frontier를 분석한다.
+
+향후 영역 단위 Adaptive Router에 활용할 수 있도록 설계한다.
+
+## 20. EXP-010 — Confidence Calibration
+
+모델 Confidence를 실제 정답 확률로 간주하지 않는다.
+
+별도의 정답 데이터셋에서 신뢰도와 실제 오류율의 관계를 분석한다.
+
+연구 후보:
+
+- Temperature Scaling
+- Isotonic Regression
+- Reliability Diagram
+- Expected Calibration Error
+- Brier Score
+- Risk-Coverage Curve
+
+Detection Confidence와 Recognition Confidence를 구분한다.
+
+Character-level 및 Line-level Confidence의 의미를 구분한다.
+
+Calibration Dataset과 Final Test Dataset을 분리한다.
+
+향후 DocRouter 및 DocVerifier에서 사용할 수 있는 형태로 설계한다.
+
+## 21. EXP-011 — Adaptive Selective Retry
+
+앞선 실험에서 실제 효과가 검증된 알고리즘을 조합한다.
+
+전체 문서를 다시 처리하는 방식 대신 오류 가능성이 높은 영역만 선택적으로 재추론한다.
+
+Retry 후보:
+
+- Alternative Crop
+- Alternative Padding
+- Alternative Preprocessing
+- Higher Resolution
+- Alternative Decoding
+- Alternative Orientation
+
+선택 기준:
+
+- Calibrated Confidence
+- Detection Quality
+- Text Size
+- Image Quality
+- Recognition Disagreement
+- 예상 추가 연산 비용
+
+기존 Retry Budget 및 최대 반복 횟수 정책을 유지한다.
+
+무한 재추론을 허용하지 않는다.
+
+기존 결과보다 더 정확하다는 근거 없이 결과를 변경하지 않는다.
+
+실패 시 Uncertain 상태를 보존한다.
+
+Adaptive Retry의 실제 정확도 개선, 오수정 비율, 추가 비용을 평가한다.
+
+## 22. Multilingual Requirements
+
+한국어와 영어를 우선 평가한다.
+
+알고리즘을 한국어에 종속시키지 않는다.
+
+다음 확장성을 유지한다.
+
+- Language-specific Character Dictionary
+- Unicode Normalization
+- Hangul Syllable and Jamo
+- Mixed-language Text
+- Script-aware Recognition
+- LTR / RTL
+- Vertical Text
+- Locale-aware Processing
+
+Language와 Script를 독립적으로 표현한다.
+
+Unicode 정규화 과정에서 원본 OCR 출력은 보존한다.
+
+한국어 개선이 영어 및 기타 문자 체계의 성능 저하를 발생시키는지 검사한다.
+
+검증하지 않은 언어를 지원 완료로 보고하지 않는다.
+
+## 23. Evaluation Integrity
+
+정확한 연구 결과를 위해 다음 원칙을 준수한다.
+
+- 동일 모델 및 동일 입력 비교
+- Detection과 Recognition 오류 분리
+- Ground Truth Crop 기반 Recognition-only 평가
+- Line-aligned CER와 전체 OCR 평가 구분
+- 문서 단위 Tuning/Held-out Test 분리
+- 동일 문서의 페이지가 서로 다른 Split에 포함되는 Leakage 방지
+- 중복 문서 및 유사 이미지에 의한 Leakage 방지
+- 언어별 및 문서 유형별 결과 보고
+- 데이터셋 라이선스와 라벨 출처 기록
+- 공개 벤치마크의 평가 프로토콜 준수
+
+DocLayNet 등 레이아웃 중심 데이터셋을 OCR 평가에 사용할 경우 텍스트 정답 생성 방식과 평가 가능 범위를 명시한다.
+
+텍스트 레이어나 자동 생성 라벨을 사람이 검증한 Ground Truth와 동일하게 간주하지 않는다.
+
+가능한 경우 문서 단위 Paired Bootstrap 등을 활용하여 개선 효과의 불확실성을 분석한다.
+
+## 24. Performance Metrics
+
+### Accuracy
+
+- CER
+- Jamo CER
+- WER
+- Detection Precision
+- Detection Recall
+- Detection Hmean
+- End-to-End Hmean
+- Line Exact Match Rate
+- Recognition-only CER
+- Bounding Polygon IoU
+- False Correction Rate
+
+### Performance
+
+- Cold Start
+- Warm Latency
+- P50
+- P95
+- Throughput
+- Peak RAM
+- Peak VRAM
+- Model Loading Time
+- CPU/GPU Transfer Time
+- Stage-level Latency
+
+각 결과는 다음 정보를 포함한다.
+
+- Baseline
+- Optimized Result
+- Absolute Difference
+- Relative Difference
+- Accuracy–Latency Trade-off
+- Failure Cases
+- Statistical Limitations
+
+처리 시간 측정 시 Warm-up과 실제 측정을 구분한다.
+
+GPU 비동기 실행에 따른 부정확한 시간 측정을 방지한다.
+
+측정하지 못한 항목은 미측정으로 표시한다.
+
+## 25. Optimization Acceptance Policy
+
+정확도, 속도 및 메모리를 임의의 단일 점수로 합산하지 않는다.
+
+다음을 독립적으로 평가한다.
+
+- 정확도 개선
+- 처리 시간 개선
+- 메모리 사용량 개선
+- 실패율 변화
+- 언어별 성능 변화
+- 코드 복잡도
+- 플랫폼 호환성
+- 유지보수 가능성
+- 재현 가능성
+
+성능 개선이 입증된 알고리즘만 기본 설정에 반영한다.
+
+효과가 제한적인 알고리즘은 Optional Configuration으로 유지할 수 있다.
+
+개선 효과가 재현되지 않거나 Held-out Test에서 성능이 악화되면 채택하지 않는다.
+
+Regression Threshold는 Baseline의 변동성과 데이터셋 특성을 기반으로 설정한다.
+
+모든 실험의 성공을 강제하지 않는다.
+
+## 26. Architecture Compatibility — Future Modules
+
+이번 Milestone의 범위를 확대하지 않되 기존 장기 아키텍처를 유지한다.
+
+### DocRuntime
+
+- C++ Native Inference
+- Python/C++ Numerical Parity
+- CPU/GPU Execution Parity
+- Low-resource Runtime
+
+### DocLayout
+
+- 문서 영역 탐지
+- 한국어 및 다국어 문서 레이아웃
+- 자체 모델 연구
+
+### DocStructure
+
+- Reading Order
+- Table Reconstruction
+- Paragraph Reconstruction
+- Cross-page Structure
+
+### DocSemantic
+
+- Word Sense Disambiguation
+- Named Entity Recognition
+- Entity Linking
+- Korean Natural-language Number Parsing
+- Money / Date / Duration / Unit Normalization
+- Semantic Relation Extraction
+- Locale-aware Normalization
+
+### DocRouter
+
+- Region-level Adaptive Model Selection
+- Resource-aware Routing
+- Confidence-aware Routing
+
+### DocVerifier
+
+- Source Grounding
+- Mathematical Consistency Verification
+- Cross-model Verification
+- Confidence Calibration
+- Uncertainty-aware Verification
+
+### DocVLM
+
+- Lightweight Multilingual Document VLM
+- Complex Document Understanding
+
+### DocIndex
+
+- Structure-aware Chunking
+- Contextual Embedding
+- Dense/Sparse Hybrid Retrieval
+- Typed Metadata
+- Numeric and Date Filtering
+- Source Provenance
+- Optional Vector DB Adapter
+
+UDR은 다음 정보를 표현할 수 있는 방향을 유지한다.
+
+- Original Text
+- Normalized Text
+- Semantic Type
+- Canonical Typed Value
+- Entity
+- Context
+- Provenance
+- Confidence
+- Uncertainty
+- Correction History
+
+원본 인식 텍스트를 의미 분석이나 정규화 결과로 덮어쓰지 않는다.
+
+이번 Milestone에서는 위 신규 모듈을 본격적으로 구현하지 않는다.
+
+현재 OCR 최적화와 직접 관련된 호환성 및 설계 요구사항만 반영한다.
+
+## 27. Research Documentation
+
+다음 문서를 작성하거나 기존 문서에 통합한다.
+
+- COMPETITIVE_RESEARCH.md
+- OCR_ERROR_ANALYSIS.md
+- OCR_NUMERICAL_PARITY.md
+- OCR_CROP_SENSITIVITY.md
+- OCR_OPTIMIZATION_RESEARCH.md
+- OCR_EXPERIMENT_REPORT.md
+- OCR_PERFORMANCE_COMPARISON.md
+- OCR_FAILURE_CASES.md
+- DOC_RUNTIME_MIGRATION_NOTES.md
+
+핵심 알고리즘 문서에는 다음 내용을 포함한다.
+
+- 관련 논문 및 출처
+- 수학적 원리
+- Tensor Shape
+- 데이터 흐름
+- 알고리즘 복잡도
+- 구현 코드와 원리의 연결
+- 기존 구현과의 차이
+- 기술 선택 이유
+- 실험 결과
+- 실패 사례
+- 한계
+- 재현 방법
+
+개발자가 면접, 기술 발표 및 오픈소스 PR에서 직접 설명할 수 있는 수준으로 작성한다.
+
+단순 기능 사용법 문서에 그치지 않는다.
+
+## 28. Open Source Contribution
+
+기존 오픈소스에서 발견한 문제를 별도로 기록한다.
+
+기여 후보:
+
+- PaddleOCR Windows GPU 호환성
+- oneDNN 오류 재현
+- RapidOCR 한국어 처리
+- RapidOCRLite Numerical Parity
+- OCR 전후처리 개선
+- CTC Decoder
+- 다국어 평가 기능
+- Benchmark Harness
+- 테스트 및 문서 개선
+
+외부 Issue 또는 Pull Request는 사용자 승인 없이 생성하지 않는다.
+
+문제 재현 코드, 관련 버전, 개선 방안, 라이선스 및 기여 가능성을 정리한다.
+
+독립 구현과 외부 코드 활용 여부를 명확히 기록한다.
+
+## 29. Execution Order
+
+모든 실험을 동시에 진행하지 않는다.
+
+### Stage A — Baseline & Competitive Research
+
+- DocOCR v0.1 완료 검증
+- Baseline Freeze
+- Benchmark Infrastructure 개선
+- RapidOCR 비교 가능성 확인
+- RapidOCRLite 구현 조사
+- OCR Error Analysis
+- 단계별 Profiling
+- Experiment Registry 구성
+
+### Stage B — Numerical Parity & Accuracy
+
+- EXP-003 Crop Boundary Sensitivity
+- EXP-001 Adaptive Preprocessing
+- EXP-002 Detection Optimization
+- EXP-004 Recognition Decoding
+
+### Stage C — Runtime Optimization
+
+- EXP-005 Dynamic Batching
+- EXP-006 Aspect Ratio Bucketing
+- EXP-007 ONNX Runtime Optimization
+- EXP-008 Quantization
+
+### Stage D — Adaptive Intelligence
+
+- EXP-009 Adaptive Resolution
+- EXP-010 Confidence Calibration
+- EXP-011 Adaptive Selective Retry
+
+### Stage E — Integration
+
+- 검증된 개선사항 통합
+- Combined Benchmark
+- Full Regression Test
+- 라이선스 감사
+- DocOCR v0.2 Release Candidate
+- C++ Native Runtime Migration Plan
+
+Stage A를 실제 수행한 뒤 병목 분석 결과에 따라 이후 실험의 우선순위를 조정할 수 있다.
+
+Crop Boundary Sensitivity를 초기 우선순위로 하되, 실제 분석에서 더 중요한 문제가 발견되면 근거를 기록하고 순서를 변경한다.
+
+관련성이 낮거나 환경 제약이 큰 실험은 이유를 기록하고 보류할 수 있다.
+
+## 30. Development & Safety Rules
+
+- 기존 프로젝트의 개발 규칙을 유지한다.
+- 기존 기능을 불필요하게 재작성하지 않는다.
+- 사용자 변경사항을 덮어쓰지 않는다.
+- 실험 설정과 Production Default를 분리한다.
+- 테스트 없는 최적화는 기본 설정에 반영하지 않는다.
+- 실험 중간 결과를 보존한다.
+- 단계별 Checkpoint를 기록한다.
+- 작업 단위로 로컬 Git Checkpoint를 관리한다.
+- 사용자 승인 없이 외부 저장소에 Push하지 않는다.
+- 시스템 설정 변경은 사전 승인을 받는다.
+- 상업적 이용 조건이 불명확한 모델은 제품 경로에 추가하지 않는다.
+
+독립적으로 수행 가능한 연구, 코드 구현, 실험, 테스트는 기존 승인 범위 안에서 진행한다.
+
+중요한 승인 사항이나 해결할 수 없는 환경 제약이 발생하는 경우 관련 근거와 대안을 보고한다.
+
+## 31. Completion Criteria
+
+DocOCR v0.2 완료 조건:
+
+- 재현 가능한 DocOCR v0.1 Baseline
+- 공식 PaddleOCR 및 가능한 경쟁 구현체 비교
+- 실제 OCR 오류 분석
+- Crop Boundary 원인 분석
+- Numerical Parity 검증 체계
+- 단계별 Profiling
+- 실험별 정확도 및 성능 비교
+- 검증된 개선 알고리즘
+- Adaptive OCR 연구 결과
+- Confidence 및 Retry 연구 결과
+- 다국어 Regression Test
+- 전체 테스트 통과 여부
+- 라이선스 감사
+- 실행 가능한 DocOCR v0.2
+- 기술 연구 보고서
+- 오픈소스 기여 후보
+- C++ Native Runtime 이식 계획
+
+문서 작성만으로 작업을 종료하지 않는다.
+
+실제 코드 구현, 실험 및 테스트를 수행한다.
+
+모든 실험에서 기존 구현보다 높은 성능을 달성할 필요는 없다.
+
+실패하거나 보류된 실험은 근거와 실제 원인을 기록한다.
+
+## 32. Final Report
+
+최종 보고서에는 다음 내용을 포함한다.
+
+### Baseline Summary
+
+- 공식 PaddleOCR
+- RapidOCR
+- DocOCR v0.1
+
+### Optimization Summary
+
+- 실험별 가설
+- 결과
+- 개선량
+- 실패 원인
+- 채택 여부
+
+### Final Comparison
+
+- DocOCR v0.1 vs DocOCR v0.2
+- CPU vs CPU
+- GPU vs GPU
+- Accuracy vs Latency
+- RAM / VRAM
+- 언어별 성능
+- 문서 유형별 성능
+
+### Independent Research Results
+
+- 기존 경쟁 기술과 동일한 구현
+- 기존 알고리즘을 개선한 구현
+- 자체 설계한 알고리즘
+- 신규성이 확인되지 않은 연구 후보
+
+### Next Milestone
+
+DocRuntime v0.1 개발을 위한 다음 항목을 정리한다.
+
+- C++로 이식할 알고리즘
+- Python Reference Implementation
+- Golden Tensor 및 Golden Output
+- Numerical Parity Requirements
+- Memory Ownership
+- Threading Requirements
+- Runtime Bottlenecks
+- C++ SDK 설계 후보
+
+C++ 전체 전환, 대규모 모델 파인튜닝, 신규 문서 의미 분석 모듈, Web UI 및 상업용 서비스 구현은 이번 Milestone에서 시작하지 않는다.
+
+최종적으로 DocOCR v0.1과 DocOCR v0.2의 차이를 실제 측정 결과로 증명해야 한다.
+
+먼저 기존 저장소 상태와 Baseline 완료 여부를 확인하고 Stage A부터 실제 작업을 시작한다.
