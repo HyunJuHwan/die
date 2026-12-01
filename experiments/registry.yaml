@@ -100,7 +100,7 @@ experiments:
     stage: B
     priority: 2
     kind: [accuracy]
-    status: planned
+    status: in_progress
     hypothesis: >-
       H4-1 prefix beam의 KDoc 엄격 presence 이득(v0.1 Legacy +4.0pt, paired CI [+1.9, +6.7])의
       대부분은 confidence가 낮거나 공백·문자 near-tie인 줄에서 나온다. 선택적 beam으로 이득의 80%를
@@ -145,6 +145,12 @@ experiments:
         not worse (CI lower > -2.0pt), Rejected if worse beyond the margin. Items whose deciding data are
         insufficient (e.g. English validation, 2 groups) -> Inconclusive.
       text_provenance: "raw greedy text, final decoded text and evaluation-normalised text are kept separately (pipeline field text_greedy)"
+      dev_selection_record:
+        recorded: "2026-12-01, after dev / GT-crop tuning results, BEFORE any validation run"
+        beta: "beta_ko = +2.0 (max ws F1 0.9409 on 99 smoke ko/mixed GT-crop lines; at the edge of the pre-registered grid, F1 still rising — grid NOT extended after seeing results), beta_lat = -0.25 (max ws F1 0.9106 vs 0.9103 at 0 on 524 DocLayNet + smoke en lines: practically no effect). KDoc not used. Run: exp004_beta_selection.json"
+        selective: "sel_tau9 = cheapest setting keeping >= 80 % of the full-beam dev KDoc tuning gain (100 %; strict 0.3563 -> 0.3908 = beam8; decode 642 ms/page vs beam8 995, greedy 24.5). sel_tau7 kept 67 %. sel_m1/m2 kept 89/111 % but cost more than full beam (near-tie check sorts all classes per frame: implementation inefficiency, not tuned post hoc)"
+        validation_candidates: "V1 sel_tau9 (beam component), V2 space_final (space bias only, greedy), V3 sel_tau9_space (combination); each vs dococr-cuda default on the validation profile (KDoc 43 groups primary) and on legacy_full (DocLayNet 11 groups for English non-inferiority, labelled non-blind)"
+        cost_note: "any beam variant adds ~0.6-1.0 s/page decode on KDoc (> 0.1 s/page criterion) -> at most Optional regardless of accuracy"
   - id: EXP-009
     dir: EXP-009-adaptive-resolution
     title: Adaptive Resolution

@@ -1,0 +1,8 @@
+{
+ "_comment": "EXP-004 validation candidate V3: selective beam tau=0.9 + frozen space bias",
+ "decoder": "selective",
+ "beam_width": 8,
+ "sel_tau": 0.9,
+ "space_bias_ko": 2.0,
+ "space_bias_lat": -0.25
+}

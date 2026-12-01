@@ -1,0 +1,5 @@
+{
+ "_comment": "EXP-004 validation candidate V2: space bias only, values frozen from GT-crop selection (beta_ko on smoke ko/mixed, beta_lat on DocLayNet+smoke en); greedy",
+ "space_bias_ko": 2.0,
+ "space_bias_lat": -0.25
+}
