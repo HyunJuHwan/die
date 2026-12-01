@@ -1,0 +1,5 @@
+{
+ "_comment": "v0.1 ablation decoder (Legacy +4.0pt KDoc strict); reference point for selective beam",
+ "decoder": "beam",
+ "beam_width": 8
+}

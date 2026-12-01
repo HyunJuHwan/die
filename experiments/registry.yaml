@@ -1,0 +1,262 @@
+# DocOCR v0.2 Experiment Registry (A-6; 요구서 §9, 승인 §4·D13)
+#
+# 규칙
+# - 실험마다 14개 필드(요구서 §9)를 둔다. planned 상태에서는 결과 필드가 "pending"이다.
+# - primary_metric, acceptance, regression_threshold는 결과를 보기 **전에** 등록한다(승인 §4).
+#   등록 후 바꾸면 change_log에 날짜와 이유를 남긴다.
+# - status: planned | in_progress | adopted | optional | rejected | inconclusive | deferred | blocked
+# - kind: accuracy | runtime | memory | parity | calibration | retry (승인 §4의 채택 기준 구분)
+# - 데이터 역할: tuning(dev 프로필)에서 탐색, validation에서 채택 판정(열람 기록),
+#   blind는 모든 기본값을 고정한 뒤 1회만(evaluation/profiles, experiments/heldout_access.jsonl).
+# - 실험 시스템은 `dococr-<cpu|cuda>@EXP-0xx/<config>`로 실행한다(configs/<config>.json).
+# - 검증: `.venv-ml\Scripts\docintel exp validate`
+version: 1
+updated: "2026-12-01"
+common:
+  baseline_commit: "Frozen Baseline (docs/research/OCR_FROZEN_BASELINE_V01.md에 해시 기록)"
+  model_revision: "PP-OCRv5 mobile det e6f4fa85 + korean_PP-OCRv5_mobile_rec 5c6f574b (configs/models.lock.json)"
+  dataset_revision: "evaluation/profiles/splits_v02.json (split v02-1); KDoc @e94ba5be, DocLayNet v1.2 @0daf9310"
+  hardware: "i7-14700F (20C/28T), 32 GB, RTX 3050 8 GB, Windows 11 (SAC on)"
+  runtime: ".venv-ml: onnxruntime-gpu 1.32.0, opencv-python-headless 5.1, numpy (environment.packages in run.json)"
+  statistics: "document-group paired bootstrap, 10,000 replicates, seed 20261201; MDE at alpha 0.05 / power 0.8"
+  regression_threshold_default:
+    accuracy: "다른 데이터셋·언어 주 지표 악화의 paired CI 하한이 -1.0pt보다 낮으면 회귀(Stage A 변동 분석으로 확정, docs/research/OCR_EVALUATION_PROTOCOL.md §6)"
+    latency: "P50 +max(5%, Stage A 반복 측정 변동의 2배)"
+    memory: "Peak RSS/VRAM +10%"
+
+experiments:
+  - id: EXP-003
+    dir: EXP-003-crop-boundary-parity
+    title: Crop Boundary Sensitivity & Numerical Parity
+    stage: B
+    priority: 1
+    kind: [parity, accuracy]
+    status: planned
+    hypothesis: >-
+      H3-1 공식 대비 줄 텍스트 불일치의 주원인은 crop 경계(좌표 정수화)다. 배치 구성(패딩 폭)
+      효과와 분리해 측정한다(COMPETITIVE_RESEARCH §9.6). H3-2 경계 여백 정책(고정·상대·비대칭)으로
+      ±1–2 px jitter 불안정률을 30% 이상 줄이고 CER은 악화시키지 않는다. H3-3 보간 방식이
+      불안정률에 영향을 준다.
+    references: [TEXT_DETECTION.md §6.1, OCR_BASELINE_REPORT.md crop 경계, COMPETITIVE_RESEARCH.md §9.1–9.2, "PaddleX get_rotate_crop_image (Apache-2.0, 사양만)"]
+    data: {explore: dev, receval: "smoke(정확한 quad) + doclaynet_en_v02 tuning(자동 직사각형 GT)", decide: validation}
+    primary_metric: "GT-crop jitter 불안정률(줄 단위, 문서 그룹 bootstrap; jitter 변형은 독립 표본이 아님)"
+    secondary_metrics: [receval CER, Jamo CER, ws F1, E2E aligned CER, KDoc presence strict/no-ws, 공식 대비 줄 일치율, crop ms]
+    acceptance: "parity 진단(A·B·F)은 채택 대상 아님. 정책(C·D·G): 불안정률 -30% 이상 + validation 주 정확도 지표 비열등(CI 하한 > -regression threshold)"
+    configuration: pending
+    metrics: pending
+    result: pending
+    failure_analysis: pending
+    adoption_decision: pending
+    reproduction_command: "docintel ocr receval --profile dev --jitter 2 (A-4) / docintel ocr bench --profile dev --systems dococr-cuda@EXP-003/<config>"
+    heldout_openings: []
+  - id: EXP-004
+    dir: EXP-004-ctc-decoding-whitespace
+    title: Recognition Decoding & Whitespace
+    stage: B
+    priority: 2
+    kind: [accuracy]
+    status: planned
+    hypothesis: >-
+      H4-1 prefix beam의 KDoc 엄격 presence 이득(v0.1 Legacy +4.0pt, paired CI [+1.9, +6.7])의
+      대부분은 confidence가 낮거나 공백·문자 near-tie인 줄에서 나온다. 선택적 beam으로 이득의 80%를
+      디코딩 비용 25% 이하로 얻는다. H4-2 공백 클래스 사후 보정(1–2 파라미터, tuning만)으로 공백
+      F1을 올린다. H4-3 beam 벡터화로 줄당 디코딩 시간을 줄인다.
+    references: [CTC_DECODING.md, "Graves et al. 2006", "Hannun et al. 2014 arXiv:1408.2873", COMPETITIVE_RESEARCH.md §9.6]
+    data: {explore: dev, decide: validation, note: "KDoc을 공백 logit bias '학습'에 쓰는 것은 D1 미확인 → tuning 탐색은 DocLayNet·smoke·KDoc(파라미터 탐색 승인 범위) 중 승인 범위를 재확인 후"}
+    primary_metric: "KDoc strict presence pass rate (validation)"
+    secondary_metrics: [ws precision/recall/F1, CER, Jamo CER, numeric exact match, presence_numeric, decode ms/line, page latency]
+    acceptance: "주 지표 paired CI 하한 > 0, DocLayNet aligned CER 비열등, CUDA 경로 디코딩 추가 비용 ≤ 0.1 s/page, 숫자·혼합 언어 오수정 보고"
+    configuration: pending
+    metrics: pending
+    result: pending
+    failure_analysis: pending
+    adoption_decision: pending
+    reproduction_command: "docintel ocr bench --profile dev --systems dococr-cuda@EXP-004/<config>"
+    heldout_openings: []
+  - id: EXP-009
+    dir: EXP-009-adaptive-resolution
+    title: Adaptive Resolution
+    stage: B
+    priority: 3
+    kind: [accuracy, runtime]
+    status: planned
+    hypothesis: >-
+      H9-1 저해상도 1차 검출 + 작은 글자 영역 재검출로 원본(min:64) 정확도를 유지하며 CPU det
+      시간을 50% 줄인다. v0.1 Legacy에서 max960은 KDoc strict -4.4pt(paired CI [-7.6, -0.7])로
+      악화, DocLayNet aligned CER은 결론 불가였다. 누락 문자 복구 신호(승인 §7)를 함께 연구한다.
+    references: [TEXT_DETECTION.md, ONNX_RUNTIME.md E-series, "승인 §7 실패 가능성 목록"]
+    data: {explore: dev, decide: validation}
+    primary_metric: "CPU page latency P50 (runtime) + KDoc strict presence 비열등 (accuracy)"
+    secondary_metrics: [det P/R/H, E2E, det_infer ms, re-detect ratio, Pareto frontier]
+    acceptance: "CPU 지연 -30% 이상 + validation 정확도 비열등, 또는 정확도 CI 하한 > 0 + 지연 비악화"
+    configuration: pending
+    metrics: pending
+    result: pending
+    failure_analysis: pending
+    adoption_decision: pending
+    reproduction_command: pending
+    heldout_openings: []
+  - id: EXP-002
+    dir: EXP-002-detection-optimization
+    title: Text Detection Optimization (축소)
+    stage: B
+    priority: 4
+    kind: [accuracy]
+    status: planned
+    hypothesis: "H2-1 DB thresh / box_thresh / unclip 소규모 격자 탐색이 E2E를 올릴 수 있다(det H@0.5는 GT 단위 차이에 지배되어 주 지표가 아님)"
+    references: [TEXT_DETECTION.md, "Liao et al. AAAI 2020 (DBNet)"]
+    data: {explore: "dev only", decide: "validation, 최종 1개 설정만"}
+    primary_metric: "KDoc strict presence (validation)"
+    secondary_metrics: [E2E H, aligned CER, det P/R/H @0.3/0.5, det_postprocess ms]
+    acceptance: "주 지표 paired CI 하한 > 0일 때만. 아니면 효과 없음/결론 불가로 기록"
+    configuration: pending
+    metrics: pending
+    result: pending
+    failure_analysis: pending
+    adoption_decision: pending
+    reproduction_command: pending
+    heldout_openings: []
+  - id: EXP-007
+    dir: EXP-007-onnx-runtime
+    title: ONNX Runtime Optimization
+    stage: C
+    priority: 5
+    kind: [runtime, memory]
+    status: planned
+    hypothesis: >-
+      H7-1 CPU intra-op 8스레드 권장값(-15–47% 실측). H7-2 DocOCR CUDA VRAM 과다(공식의
+      1.7–3.3배)의 원인 후보 = ORT arena 확장 전략·상한(미검증, 승인 §8: 검증 없이 확정 금지).
+      H7-3 rec 그래프 끝 ArgMax/TopK로 D2H 감소(경로 분리: greedy fast / beam / calibration / parity).
+      H7-4 I/O binding 효과는 작다.
+    references: [ONNX_RUNTIME.md E1–E10, "승인 §8"]
+    data: {measure: "dev (latency), legacy_full (final)", parity: "출력 텍스트 동일 또는 parity 허용 오차"}
+    primary_metric: "P50 page latency / Peak VRAM (device-wide, WDDM 한계 기록)"
+    secondary_metrics: [P95, throughput, Peak RSS, stage ms, H2D/D2H]
+    acceptance: "Runtime: 출력 parity 또는 정확도 비열등 + 지연/처리량 개선. Memory: Peak 개선 + 지연 회귀 허용 범위"
+    configuration: pending
+    metrics: pending
+    result: pending
+    failure_analysis: pending
+    adoption_decision: pending
+    reproduction_command: pending
+    heldout_openings: []
+  - id: EXP-008
+    dir: EXP-008-quantization
+    title: FP16 (GPU) / INT8 (CPU)
+    stage: C
+    priority: 6
+    kind: [runtime, memory, accuracy]
+    status: planned
+    hypothesis: "H8-1 rec(+det) FP16으로 CUDA rec_infer -30%, VRAM 감소, 정확도 parity 허용 오차 내. H8-2 CPU INT8 동적/정적은 depthwise conv 많은 경량 모델이라 정확도 손실 위험"
+    references: [ONNX_RUNTIME.md, "onnxruntime.transformers.float16 / onnxruntime.quantization"]
+    data: {explore: dev, decide: validation, calibration_data: "INT8 정적 보정: smoke 합성 + DocLayNet(CDLA-P). KDoc은 D1 미확인 → 사용 안 함"}
+    primary_metric: "rec_infer ms (CUDA) with KDoc strict presence 비열등"
+    secondary_metrics: [model size, CER, Hmean, latency, RAM, VRAM, CPU/GPU output parity, 공백 판단 상호작용]
+    acceptance: "FP16: validation 비열등 + rec 지연 -20% → CUDA 선택 설정. INT8: 정확도 손실이 regression threshold 안일 때만"
+    configuration: pending
+    metrics: pending
+    result: pending
+    failure_analysis: pending
+    adoption_decision: pending
+    reproduction_command: pending
+    heldout_openings: []
+  - id: EXP-005
+    dir: EXP-005-006-batching-bucketing
+    title: Dynamic Batching + Aspect Ratio Bucketing (통합·축소)
+    stage: C
+    priority: 7
+    kind: [runtime, memory]
+    status: planned
+    hypothesis: "메모리 인식 배치와 폭 버킷이 VRAM·arena 단편화를 줄인다. 배치 구성이 인식 텍스트를 바꾸는지(패딩 폭 의존)를 EXP-003과 함께 확인한다"
+    references: [ONNX_RUNTIME.md E6, COMPETITIVE_RESEARCH.md §9.2]
+    data: {measure: dev}
+    primary_metric: "rec latency + Peak VRAM"
+    secondary_metrics: [E2E latency, throughput, Peak RAM, OOM count, text change rate vs batch=1]
+    acceptance: "EXP-007 이후 지연 차이 5% 이내면 효과 없음으로 종료"
+    configuration: pending
+    metrics: pending
+    result: pending
+    failure_analysis: pending
+    adoption_decision: pending
+    reproduction_command: pending
+    heldout_openings: []
+  - id: EXP-006
+    dir: EXP-005-006-batching-bucketing
+    title: Aspect Ratio Bucketing (EXP-005와 통합)
+    stage: C
+    priority: 7
+    kind: [runtime]
+    status: planned
+    hypothesis: "EXP-005와 같은 디렉터리에서 함께 다룬다(종횡비 정렬은 v0.1에 이미 있음, 패딩 -49%)"
+    references: [ONNX_RUNTIME.md E6]
+    data: {measure: dev}
+    primary_metric: "EXP-005와 같음"
+    secondary_metrics: []
+    acceptance: "EXP-005와 같음"
+    configuration: pending
+    metrics: pending
+    result: pending
+    failure_analysis: pending
+    adoption_decision: pending
+    reproduction_command: pending
+    heldout_openings: []
+  - id: EXP-010
+    dir: EXP-010-confidence-calibration
+    title: Confidence Calibration
+    stage: D
+    priority: 8
+    kind: [calibration]
+    status: planned
+    hypothesis: "H10-1 줄 confidence(mean/min/geo-mean char prob)는 정답 확률과 어긋나 있다(ECE > 0.05 예상); temperature/isotonic으로 ECE 절반 이하. H10-2 min char prob 또는 CTC sequence log-prob의 AUROC가 mean보다 높다"
+    references: [TEXT_RECOGNITION.md, "Guo et al. 2017 (temperature scaling)"]
+    data: {fit: "calibration 역할 — KDoc calibration은 D1 미확인이라 보류. 영어 실문서 calibration 문서 없음 → smoke 추가 seed(합성) + 승인 후 KDoc", test: validation}
+    primary_metric: "ECE (줄 단위, GT-crop 레이블)"
+    secondary_metrics: [Brier, reliability diagram, risk-coverage, AUROC]
+    acceptance: "validation에서 ECE·Brier 개선(CI), calibration ≠ test 분리"
+    configuration: pending
+    metrics: pending
+    result: pending
+    failure_analysis: pending
+    adoption_decision: pending
+    reproduction_command: pending
+    heldout_openings: []
+  - id: EXP-011
+    dir: EXP-011-adaptive-retry
+    title: Adaptive Selective Retry
+    stage: D
+    priority: 9
+    kind: [retry]
+    status: planned
+    hypothesis: "H11-1 보정 confidence 하위 줄만 재추론(대체 crop/여백, 고해상도, beam, 180°)하면 추가 비용 ≤ 20%로 오류 일부를 고치고 FCR은 고친 비율보다 충분히 낮다"
+    references: [EXP-003/004/009/010 결과]
+    data: {explore: dev, decide: validation}
+    primary_metric: "KDoc strict presence (validation)"
+    secondary_metrics: [fix rate, False Correction Rate, retry ratio, extra latency, UNCERTAIN ratio]
+    acceptance: "주 지표 CI 하한 > 0, FCR ≤ fix rate/3 (사전 등록), 추가 지연 ≤ 20%"
+    configuration: pending
+    metrics: pending
+    result: pending
+    failure_analysis: pending
+    adoption_decision: pending
+    reproduction_command: pending
+    heldout_openings: []
+  - id: EXP-001
+    dir: EXP-001-adaptive-preprocessing
+    title: Adaptive Image Preprocessing (조건부)
+    stage: B
+    priority: 10
+    kind: [accuracy]
+    status: deferred
+    hypothesis: "입력 품질(blur, contrast, noise, 글자 높이)에 따른 선택적 전처리가 저품질 페이지 정확도를 올린다"
+    references: ["요구서 §12", "계획서 §3.1 보류 조건"]
+    data: {explore: "smoke scanned/low_res/skewed (합성) + KDoc 스캔 유형", decide: validation}
+    primary_metric: "저품질 사분위 KDoc strict presence"
+    secondary_metrics: [고품질 페이지 악화 여부]
+    acceptance: "Stage A 품질 분석에서 저품질 사분위 실패율이 상위 사분위의 2배 이상일 때만 실행(OCR_ERROR_ANALYSIS.md에서 판정)"
+    configuration: pending
+    metrics: pending
+    result: pending
+    failure_analysis: pending
+    adoption_decision: pending
+    reproduction_command: pending
+    heldout_openings: []

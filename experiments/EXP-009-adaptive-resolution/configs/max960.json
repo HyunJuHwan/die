@@ -1,0 +1,5 @@
+{
+ "_comment": "v0.1 ablation (Legacy KDoc strict -4.4pt)",
+ "det_limit_type": "max",
+ "det_limit_side_len": 960
+}

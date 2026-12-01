@@ -1,0 +1,4 @@
+{
+ "_comment": "intra-op 8 threads (P-core count); v0.1 -15–47%",
+ "intra_op_threads": 8
+}

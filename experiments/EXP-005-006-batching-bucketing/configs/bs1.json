@@ -1,0 +1,4 @@
+{
+ "_comment": "batch size 1 (padding-width effect reference)",
+ "rec_batch_size": 1
+}

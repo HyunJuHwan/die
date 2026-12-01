@@ -139,3 +139,21 @@ def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     c.add_argument("--head", default="latest")
     c.add_argument("--tolerance", type=float, default=0.005)
     c.set_defaults(func=_cmd_regression)
+
+    ex = sub.add_parser("exp", help="experiment registry (experiments/registry.yaml, ML env)")
+    ex.add_argument("action", choices=["validate", "list"])
+    ex.set_defaults(func=_cmd_exp)
+
+
+def _cmd_exp(args: argparse.Namespace) -> int:
+    from document_intelligence.evaluation.experiments import load_registry, table, validate
+
+    reg = load_registry()
+    if args.action == "list":
+        sys.stdout.write(table(reg))
+        return 0
+    problems = validate(reg)
+    for p in problems:
+        print(p)
+    print(f"{len(reg.get('experiments', []))} experiments, {len(problems)} problem(s)")
+    return 1 if problems else 0

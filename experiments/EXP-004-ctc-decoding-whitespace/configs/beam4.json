@@ -1,0 +1,5 @@
+{
+ "_comment": "narrower beam (EXP-004 grid)",
+ "decoder": "beam",
+ "beam_width": 4
+}
