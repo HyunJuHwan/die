@@ -124,3 +124,31 @@ def test_cuda_ep_is_really_used_and_matches_cpu_text() -> None:
         assert rt is not None and rt.execution_provider == "CUDAExecutionProvider"
         assert not rt.fallback
     assert [ln.text for ln in res.lines] == LINES
+
+
+@pytest.mark.model
+def test_describe_has_every_baseline_item_and_stable_config_hash() -> None:
+    """A-1: describe() carries the 15 baseline items (model/dictionary hashes, precision,
+    full config + hash, pre/post-processing); the config hash changes with the config."""
+    _need_models()
+    from document_intelligence.evaluation.baseline_meta import REQUIRED_DOCOCR
+    from document_intelligence.pipeline.dococr import DocOCRConfig, DocOCREngine
+
+    a = DocOCREngine(DocOCRConfig(device="cpu"))
+    a.load()
+    da = a.describe()
+    for k in REQUIRED_DOCOCR:
+        assert da.get(k) not in (None, {}, ""), k
+    assert da["precision"] == "fp32"
+    assert len(da["dictionary"]["sha256"]) == 64 and da["dictionary"]["classes"] > 11000
+    assert set(da["model_files"]) == {"ppocr.v5.mobile_det/inference.onnx",
+                                      "ppocr.v5.mobile_det/inference.yml",
+                                      "ppocr.v5.korean_mobile_rec/inference.onnx",
+                                      "ppocr.v5.korean_mobile_rec/inference.yml"}
+    assert "softmax" in da["rec_output"]
+    b = DocOCREngine(DocOCRConfig(device="cpu"))
+    b.load()
+    assert b.describe()["config_sha256"] == da["config_sha256"]
+    c = DocOCREngine(DocOCRConfig(device="cpu", decoder="beam"))
+    c.load()
+    assert c.describe()["config_sha256"] != da["config_sha256"]

@@ -175,6 +175,60 @@ class DocOCREngine:
             # skip_artifact_verification option)
             "verification": {"det": self.detector.verification,
                              "rec": self.recognizer.verification},
+            **self._baseline_describe(),
+        }
+
+    def _baseline_describe(self) -> dict[str, Any]:
+        """Metadata only (baseline items, evaluation/baseline_meta.py); reads the loaded
+        models and the config, changes nothing."""
+        import json
+        from dataclasses import asdict
+
+        cfg = self.config
+        config = {k: (str(v) if isinstance(v, Path) else v) for k, v in asdict(cfg).items()}
+        config["db_effective"] = vars(self.detector.params) if self.detector.params else None
+        cs = self.recognizer.charset
+        tokens = list(cs.tokens) if cs is not None else []
+        files: dict[str, str] = {}
+        for m in (self.detector, self.recognizer):
+            for f, h in sorted(m.record.license.artifact_hashes.items()):
+                files[f"{m.record.model_id}/{f}"] = h
+        spec = self.recognizer.spec
+        info = self.recognizer.info
+        return {
+            "model_files": files,
+            "dictionary": {"sha256": hashlib.sha256("\n".join(tokens).encode()).hexdigest()
+                           if tokens else None, "classes": len(tokens),
+                           "layout": "index 0 = CTC blank, then inference.yml character_dict "
+                                     "in order, last = space (use_space_char)",
+                           "source": "rec inference.yml"},
+            "rec_output": ("per-frame softmax probabilities (verified: rows sum to 1)"
+                           if info and info.probs_are_normalized else None),
+            "precision": "fp32" + ("+tf32" if cfg.device == "cuda" and cfg.cuda_tf32 else ""),
+            "config": config,
+            "config_sha256": hashlib.sha256(json.dumps(config, sort_keys=True, default=str)
+                                            .encode()).hexdigest(),
+            "preprocessing": {
+                "det_resize": f"{cfg.det_limit_type}:{cfg.det_limit_side_len}, multiple of 32, "
+                              f"max side {cfg.det_max_side_limit}, cv2 INTER_LINEAR",
+                "det_normalize": {"mean": list(self.detector.mean),
+                                  "std": list(self.detector.std),
+                                  "scale": self.detector.scale, "channel_order": "BGR"},
+                "crop": "DLT homography + cv2.warpPerspective INTER_CUBIC, BORDER_REPLICATE; "
+                        "size int(max edge lengths); rotate 90° CCW if H/W >= 1.5",
+                "rec_resize": {"height": spec.height, "min_width": spec.min_width,
+                               "max_width": spec.max_width, "interpolation": "INTER_LINEAR",
+                               "normalize": "(x/255 - 0.5) / 0.5", "pad": "right, zeros"},
+                "rec_batch": {"size": cfg.rec_batch_size, "sort_by_ratio": cfg.rec_sort_by_ratio,
+                              "sort": "stable (list.sort)"}},
+            "postprocessing": {
+                "db": vars(self.detector.params) if self.detector.params else None,
+                "decoder": cfg.decoder, "beam_width": cfg.beam_width if cfg.decoder == "beam"
+                else None, "rec_score_thresh": cfg.rec_score_thresh,
+                "dedupe": {"enabled": cfg.dedupe, "iou": 0.5, "containment": 0.9},
+                "text_normalisation": "Unicode NFC (raw text kept as text_raw)",
+                "reading_order": "postprocess.sort_reading_order(overlap=0.5) v0.1",
+                "empty_text": "dropped after recognition (flag empty_text)"},
         }
 
     # ------------------------------------------------------------------ main entry
