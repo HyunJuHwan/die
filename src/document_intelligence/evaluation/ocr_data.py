@@ -193,9 +193,14 @@ def merge_cells_into_lines(cells: list[dict[str, Any]], gap_factor: float = 1.0
     return lines
 
 
-def build_doclaynet(dpi: float = 200.0, root: Path = OCR_EVAL_DIR) -> Path:
-    raw = root / "doclaynet_en_raw"
-    out_dir = root / "doclaynet_en"
+def build_doclaynet(dpi: float = 200.0, root: Path = OCR_EVAL_DIR, *,
+                    name: str = "doclaynet_en", raw_name: str = "doclaynet_en_raw",
+                    with_group: bool = False) -> Path:
+    """``with_group`` (v0.2 sets only, so the legacy ``samples.jsonl`` stays byte-identical
+    when rebuilt) adds ``meta.group`` = sha256 of the source document's ``original_filename``
+    (16 hex; the file name itself is never stored)."""
+    raw = root / raw_name
+    out_dir = root / name
     out_dir.mkdir(parents=True, exist_ok=True)
     samples = []
     for jp in sorted(raw.glob("*.json")):
@@ -212,33 +217,41 @@ def build_doclaynet(dpi: float = 200.0, root: Path = OCR_EVAL_DIR) -> Path:
                   "y1": (c["bbox_coco_xywh"][1] + c["bbox_coco_xywh"][3]) * sy,
                   "text": " ".join(c["text"].split())} for c in d["cells"]]
         lines = merge_cells_into_lines(cells)
-        name = f"{d['id']}.png"
-        img.save(out_dir / name)
+        img_name = f"{d['id']}.png"
+        img.save(out_dir / img_name)
+        meta = {"page_hash": m["page_hash"], "doc_category": m["doc_category"],
+                "cells": len(cells), "merge_gap_factor": 1.0}
+        if with_group:
+            meta["group"] = doc_group_key("doclaynet", m["original_filename"])
+            meta["collection"] = m["collection"]
         samples.append(OCRSample(
-            id=d["id"], dataset="doclaynet_en", image=name, width=w, height=h, dpi=dpi,
+            id=d["id"], dataset=name, image=img_name, width=w, height=h, dpi=dpi,
             language="en", kind=m["collection"], synthetic=False,
             gt_lines=[{"quad": _rect_quad(ln["x0"], ln["y0"], ln["x1"], ln["y1"]),
                        "text": ln["text"], "axis_aligned": True, "ignore": False}
                       for ln in lines],
             gt_text=None, source_sha256=hashlib.sha256(pdf.read_bytes()).hexdigest(),
-            meta={"page_hash": m["page_hash"], "doc_category": m["doc_category"],
-                  "cells": len(cells), "merge_gap_factor": 1.0}))
-    return _write("doclaynet_en", samples, root)
+            meta=meta))
+    return _write(name, samples, root)
 
 
 # ------------------------------------------------------------------------------ kdoc
 
 
-def build_kdoc(dpi: float = 200.0, root: Path = OCR_EVAL_DIR) -> Path:
+def build_kdoc(dpi: float = 200.0, root: Path = OCR_EVAL_DIR, *, name: str = "kdoc_ko",
+               subset_file: str = "subset.json", id_prefix: str = "kdoc",
+               with_group: bool = False) -> Path:
+    """``with_group`` (v0.2 sets only): ``meta.group`` = hashed normalised ``source_url``
+    (the document group used for leakage-free splits and group bootstrap)."""
     ds = DATA_DIR / "kdoc_ocrbench_v2"
-    subset = json.loads((ds / "subset.json").read_text(encoding="utf-8"))
+    subset = json.loads((ds / subset_file).read_text(encoding="utf-8"))
     tests: dict[str, list[dict[str, Any]]] = {}
     with (ds / "text_present.jsonl").open(encoding="utf-8") as fh:
         for line in fh:
             t = json.loads(line)
             if t.get("checked") == "verified":
                 tests.setdefault(t["pdf"], []).append(t)
-    out_dir = root / "kdoc_ko"
+    out_dir = root / name
     out_dir.mkdir(parents=True, exist_ok=True)
     samples = []
     for k, item in enumerate(subset["items"]):
@@ -246,24 +259,47 @@ def build_kdoc(dpi: float = 200.0, root: Path = OCR_EVAL_DIR) -> Path:
         pages = _render_pdf(pdf, dpi)
         img, _ = pages[0]
         w, h = img.size
-        sid = f"kdoc{k:03d}"
-        name = f"{sid}.png"  # never the original file name (privacy rule: no paths in logs)
-        img.save(out_dir / name)
+        sid = f"{id_prefix}{k:03d}"
+        img_name = f"{sid}.png"  # never the original file name (privacy: no paths in logs)
+        img.save(out_dir / img_name)
         pres = [{"id": t["id"], "text": t["text"], "max_diffs": int(t.get("max_diffs", 0)),
                  "case_sensitive": bool(t.get("case_sensitive", True))}
                 for t in tests.get(item["pdf"], []) if int(t.get("page", 1)) == 1]
         txt = " ".join(p["text"] for p in pres)
         hangul, latin = len(HANGUL.findall(txt)), len(LATIN.findall(txt))
+        meta: dict[str, Any] = {"license": item["license"], "pdf_pages": len(pages),
+                                "latin_share_in_tests": latin / max(1, hangul + latin)}
+        if with_group:
+            meta["group"] = doc_group_key("kdoc", item["source_url"])
         samples.append(OCRSample(
-            id=sid, dataset="kdoc_ko", image=name, width=w, height=h, dpi=dpi, language="ko",
+            id=sid, dataset=name, image=img_name, width=w, height=h, dpi=dpi, language="ko",
             kind=item["category"], synthetic=False, presence=pres,
-            source_sha256=item["sha256"],
-            meta={"license": item["license"], "pdf_pages": len(pages),
-                  "latin_share_in_tests": latin / max(1, hangul + latin)}))
-    return _write("kdoc_ko", samples, root)
+            source_sha256=item["sha256"], meta=meta))
+    return _write(name, samples, root)
 
 
-BUILDERS = {"smoke": build_smoke, "doclaynet_en": build_doclaynet, "kdoc_ko": build_kdoc}
+def doc_group_key(source: str, key: str | None) -> str:
+    """Hashed document-group key (16 hex). ``kdoc``: normalised ``source_url`` (trailing
+    ``#``/``/`` stripped, lower-cased); ``doclaynet``: ``original_filename``; ``smoke``:
+    ``doc_id``. Only the hash is ever stored (no file names or URLs in manifests/logs)."""
+    k = (key or "").strip()
+    if source == "kdoc":
+        k = k.rstrip("#").rstrip("/").lower()
+    return hashlib.sha256(f"{source}-group:{k}".encode()).hexdigest()[:16]
+
+
+def _build_kdoc_v02(dpi: float = 200.0, root: Path = OCR_EVAL_DIR) -> Path:
+    return build_kdoc(dpi, root, name="kdoc_ko_v02", subset_file="pool_v02.json",
+                      id_prefix="kdv2-", with_group=True)
+
+
+def _build_doclaynet_v02(dpi: float = 200.0, root: Path = OCR_EVAL_DIR) -> Path:
+    return build_doclaynet(dpi, root, name="doclaynet_en_v02", raw_name="doclaynet_en_v02_raw",
+                           with_group=True)
+
+
+BUILDERS = {"smoke": build_smoke, "doclaynet_en": build_doclaynet, "kdoc_ko": build_kdoc,
+            "kdoc_ko_v02": _build_kdoc_v02, "doclaynet_en_v02": _build_doclaynet_v02}
 
 
 def dataset_card(name: str) -> dict[str, Any]:

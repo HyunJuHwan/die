@@ -1,0 +1,354 @@
+{
+ "name": "calibration",
+ "split_version": "v02-1",
+ "description": "calibration role (KDoc only; KDoc use for calibration needs license/policy confirmation, D1 — do not use until confirmed)",
+ "sealed": false,
+ "access_logged": false,
+ "pages": 30,
+ "groups": 30,
+ "families": 29,
+ "by_dataset": {
+  "kdoc_ko_v02": 30
+ },
+ "by_language": {
+  "ko": 30
+ },
+ "by_kind": {
+  "Manuals": 9,
+  "Notices": 5,
+  "Reports": 8,
+  "Statistics": 8
+ },
+ "entries": [
+  {
+   "dataset": "kdoc_ko_v02",
+   "id": "kdv2-001",
+   "role": "calibration",
+   "group": "044d64b743e80eba",
+   "family": "044d64b743e80eba",
+   "language": "ko",
+   "kind": "Manuals",
+   "image_sha256": "ba3da37d2fb7f0abe83924ad319d3ffd4c98b29d84fda6c7ce71d4bee79e3afe",
+   "gt_sha256": "352bddde168ba77f3d46c1b8357c203c63fdc9caf4d9c3f28b8f3505e6988301"
+  },
+  {
+   "dataset": "kdoc_ko_v02",
+   "id": "kdv2-003",
+   "role": "calibration",
+   "group": "8848e7f9f9debc12",
+   "family": "8848e7f9f9debc12",
+   "language": "ko",
+   "kind": "Manuals",
+   "image_sha256": "666ceb12de99a6eb73d0cf3af7267e5c6f23124e07cc2f7969c6675d261177d2",
+   "gt_sha256": "82ab34dac5d1f766570bd210fe262f04efe93e1c9ac3585ee706fea267a13cf7"
+  },
+  {
+   "dataset": "kdoc_ko_v02",
+   "id": "kdv2-013",
+   "role": "calibration",
+   "group": "50b480a39de785ab",
+   "family": "475b56c1e3687f41",
+   "language": "ko",
+   "kind": "Manuals",
+   "image_sha256": "81296f3e3816784db62399a2726b4062f331c6cb27c25f8f49d1fa866e84887e",
+   "gt_sha256": "b753eb236b229b1120ca553f06a6b3a358ba19a9967d68c9864f972ce62917fa"
+  },
+  {
+   "dataset": "kdoc_ko_v02",
+   "id": "kdv2-016",
+   "role": "calibration",
+   "group": "0e62fb5796136031",
+   "family": "0e62fb5796136031",
+   "language": "ko",
+   "kind": "Manuals",
+   "image_sha256": "51d9a95cdcf4ba10012132d5a6d8356af1a077fbc6c352f5b25529acef4f4623",
+   "gt_sha256": "030df2c0066d77174ba31462f65da77e3ee06857f94840de07c8b22c99afa108"
+  },
+  {
+   "dataset": "kdoc_ko_v02",
+   "id": "kdv2-019",
+   "role": "calibration",
+   "group": "475b56c1e3687f41",
+   "family": "475b56c1e3687f41",
+   "language": "ko",
+   "kind": "Manuals",
+   "image_sha256": "62b371208cd6384dd672aaf7b091432efbcbfeb3a151d9f711982816e62a46a8",
+   "gt_sha256": "00c9c37f05813a50432877c35a27af317406bc766bcb0c0cb58a03d6d1e3377e"
+  },
+  {
+   "dataset": "kdoc_ko_v02",
+   "id": "kdv2-021",
+   "role": "calibration",
+   "group": "f31ed0dd8f06cc96",
+   "family": "f31ed0dd8f06cc96",
+   "language": "ko",
+   "kind": "Manuals",
+   "image_sha256": "dbe3579d513477bdb3d544ee0ebacf489773c52018790f0a2a6fd1ad65328c64",
+   "gt_sha256": "24db826856ff4e88d0002804855056217bb9494b43d5e1a406c912ca4b3c2c27"
+  },
+  {
+   "dataset": "kdoc_ko_v02",
+   "id": "kdv2-025",
+   "role": "calibration",
+   "group": "284b00d42fb59c0c",
+   "family": "284b00d42fb59c0c",
+   "language": "ko",
+   "kind": "Manuals",
+   "image_sha256": "37af18850acf55b5eff28ac63fd52a3f4366462ad13be371431b8680d211b10a",
+   "gt_sha256": "c8b8fa1ee91ec8c5f5446d8c9f5bc2bd059d091432b35d1f5ca973592a77f9fa"
+  },
+  {
+   "dataset": "kdoc_ko_v02",
+   "id": "kdv2-029",
+   "role": "calibration",
+   "group": "3707a5f70f8c3f92",
+   "family": "3707a5f70f8c3f92",
+   "language": "ko",
+   "kind": "Manuals",
+   "image_sha256": "2372f371e1d01a4d7502cf3265635ddb1ce792876bacf4e28d729b672b79f2d1",
+   "gt_sha256": "8b93826ec9f190621e02d2fc4a0d62c3c3fb2aeca93e8b7a2bad1527cac34ce8"
+  },
+  {
+   "dataset": "kdoc_ko_v02",
+   "id": "kdv2-033",
+   "role": "calibration",
+   "group": "e9d9e9e6387ab1f1",
+   "family": "e9d9e9e6387ab1f1",
+   "language": "ko",
+   "kind": "Manuals",
+   "image_sha256": "42b7d39cdadedc67dd34a8e365f52a31f43e41ff9e16060dbeef44ad01bad4c8",
+   "gt_sha256": "0b858b7ac0ede505d8043de12ae047374750d9e428ceab176c1fa173f74f2155"
+  },
+  {
+   "dataset": "kdoc_ko_v02",
+   "id": "kdv2-059",
+   "role": "calibration",
+   "group": "2120fc73becee2a1",
+   "family": "2120fc73becee2a1",
+   "language": "ko",
+   "kind": "Notices",
+   "image_sha256": "404af0a10a20dfe0c243795fd3122211423f2d3e4a8af684e9e5de39b7baadb6",
+   "gt_sha256": "48a44e7e725bfe9ec085e73dc053414eb1f630c7a4a443c791de84534f32246c"
+  },
+  {
+   "dataset": "kdoc_ko_v02",
+   "id": "kdv2-065",
+   "role": "calibration",
+   "group": "e8387fe38586526b",
+   "family": "e8387fe38586526b",
+   "language": "ko",
+   "kind": "Notices",
+   "image_sha256": "e90a1b140f625ef78cfd77a857bb555ffdaff83b551cd90e8d3b4a0871d334e7",
+   "gt_sha256": "54ee61c10b717d5bf4eb113b4637b90006d45926f2b092ac05eedb06d78feb8c"
+  },
+  {
+   "dataset": "kdoc_ko_v02",
+   "id": "kdv2-071",
+   "role": "calibration",
+   "group": "babe65ff7d073410",
+   "family": "babe65ff7d073410",
+   "language": "ko",
+   "kind": "Notices",
+   "image_sha256": "6c1977da3116fe34720eb39e3f6f4bb608c4bd8cfba13b5c04d2a1cc1edab660",
+   "gt_sha256": "46db59fcbd525136b990acc5799c162b54ffd147cbc472250f0d4e6e43642d3c"
+  },
+  {
+   "dataset": "kdoc_ko_v02",
+   "id": "kdv2-072",
+   "role": "calibration",
+   "group": "b7feab6d63b6a186",
+   "family": "b7feab6d63b6a186",
+   "language": "ko",
+   "kind": "Notices",
+   "image_sha256": "ec56e54e007a5480bbc58e4d0f60908ecd27103204fe7f37806628e69aeac621",
+   "gt_sha256": "532197af48f6ba95cfe8f06913b734a10cbcd2bde68529f3b65f129757dac75c"
+  },
+  {
+   "dataset": "kdoc_ko_v02",
+   "id": "kdv2-075",
+   "role": "calibration",
+   "group": "77e7e62294de2d6f",
+   "family": "77e7e62294de2d6f",
+   "language": "ko",
+   "kind": "Notices",
+   "image_sha256": "50aad9bcbe36cf9b0b1dc7cef590bb85df41662462b414c5e9644f554bacfcc7",
+   "gt_sha256": "a5268180985c6d5064cb2544aa76b47a598db0a264db5a10d051c75a5389457f"
+  },
+  {
+   "dataset": "kdoc_ko_v02",
+   "id": "kdv2-082",
+   "role": "calibration",
+   "group": "5f0c50c5e5944831",
+   "family": "5f0c50c5e5944831",
+   "language": "ko",
+   "kind": "Reports",
+   "image_sha256": "7cb7c15efcba37801d3d7010c643208dddc575c88824e631054eb0244cb64067",
+   "gt_sha256": "d34ee30063864f58689b69d6d8825fb9409c2d05f834ba521f5c1f6e21563584"
+  },
+  {
+   "dataset": "kdoc_ko_v02",
+   "id": "kdv2-085",
+   "role": "calibration",
+   "group": "20fb9435ad0b679d",
+   "family": "20fb9435ad0b679d",
+   "language": "ko",
+   "kind": "Reports",
+   "image_sha256": "4512234a9452998e88f04e4df5efa132eb719a4c8eabe72a24a76d0eb7abcde3",
+   "gt_sha256": "4b63a52f3fed0f54ebcdc89560517563e15b8a722f2846cac2eb5df7ad70db17"
+  },
+  {
+   "dataset": "kdoc_ko_v02",
+   "id": "kdv2-086",
+   "role": "calibration",
+   "group": "878ff92e1ffcd4fc",
+   "family": "878ff92e1ffcd4fc",
+   "language": "ko",
+   "kind": "Reports",
+   "image_sha256": "8a3c32f4b7b01a6c278ff5a0cd1c82de7b6bd36b0a30b2a71f72dd16711ad457",
+   "gt_sha256": "8a5c800787785a17a8308edd87dcb07544870de0643fc0deefa36eef4c134b48"
+  },
+  {
+   "dataset": "kdoc_ko_v02",
+   "id": "kdv2-093",
+   "role": "calibration",
+   "group": "853e5b769a628223",
+   "family": "853e5b769a628223",
+   "language": "ko",
+   "kind": "Reports",
+   "image_sha256": "f0e155d74a4984ad98cb63fd38685546f0d8d189e70a43a63018c04b83d7ce50",
+   "gt_sha256": "7e625622719c48ea121707390777f6dc2a194eaaba4f3cda6cb14d459a798347"
+  },
+  {
+   "dataset": "kdoc_ko_v02",
+   "id": "kdv2-106",
+   "role": "calibration",
+   "group": "3b7bc4ef1c3d040c",
+   "family": "3b7bc4ef1c3d040c",
+   "language": "ko",
+   "kind": "Reports",
+   "image_sha256": "4089c3129609e0ae8a7dc018130a52a46e34ce773b01d86df80369ec8d454f9c",
+   "gt_sha256": "792571833cbcd162beb60bf9b5c59112064d09742d2e341733db56690749101a"
+  },
+  {
+   "dataset": "kdoc_ko_v02",
+   "id": "kdv2-117",
+   "role": "calibration",
+   "group": "04889dae33bfe0db",
+   "family": "04889dae33bfe0db",
+   "language": "ko",
+   "kind": "Reports",
+   "image_sha256": "c9af85b6b5123366d1615eaf8a0c5e338d502a1208db7006866930873c344bed",
+   "gt_sha256": "e488ed3135fcab4e3f6ccd16a537922433a4af9d8c2995991505e871c5b30d0c"
+  },
+  {
+   "dataset": "kdoc_ko_v02",
+   "id": "kdv2-120",
+   "role": "calibration",
+   "group": "3a4a472ac1f9ea5e",
+   "family": "3a4a472ac1f9ea5e",
+   "language": "ko",
+   "kind": "Reports",
+   "image_sha256": "43763464bd443163674866c7213c42c706e3b6bd6d8440f36ec25dbd79d4000c",
+   "gt_sha256": "334160c54730c3bd20cda03d4bc96b91000e12164f71dde709a353092df1bbf3"
+  },
+  {
+   "dataset": "kdoc_ko_v02",
+   "id": "kdv2-126",
+   "role": "calibration",
+   "group": "5575c7dae58ada36",
+   "family": "5575c7dae58ada36",
+   "language": "ko",
+   "kind": "Reports",
+   "image_sha256": "d2059b3d50da0fbfbd99b15d44d2a2c31dc2652ae627dff4ffb8e4e40051ab74",
+   "gt_sha256": "811928e81d391af0953416149fc627f613d760dc468e5bb69befed0a0f6a36a5"
+  },
+  {
+   "dataset": "kdoc_ko_v02",
+   "id": "kdv2-142",
+   "role": "calibration",
+   "group": "2474d87d6196110d",
+   "family": "2474d87d6196110d",
+   "language": "ko",
+   "kind": "Statistics",
+   "image_sha256": "cb882fa4bc0fff005c265eb94632c0a7d78fd2c89dddefbb81475d6bd20d2f44",
+   "gt_sha256": "e8ced320f4013abea6605aa5853c31dca148e724f7425a9cb1b48a223dfb9da3"
+  },
+  {
+   "dataset": "kdoc_ko_v02",
+   "id": "kdv2-144",
+   "role": "calibration",
+   "group": "c592aa81faeaf810",
+   "family": "c592aa81faeaf810",
+   "language": "ko",
+   "kind": "Statistics",
+   "image_sha256": "7638da72d5ec4477aefef1c03e22425b897a3dfe2f547d3fb02970d2f5cb6919",
+   "gt_sha256": "37b15a3599e5e01a1be6851c89926f6ac603679eeabb87c37e57a946cc3f71bf"
+  },
+  {
+   "dataset": "kdoc_ko_v02",
+   "id": "kdv2-148",
+   "role": "calibration",
+   "group": "bcf0314bca84df1e",
+   "family": "bcf0314bca84df1e",
+   "language": "ko",
+   "kind": "Statistics",
+   "image_sha256": "1ed295636c30751e7524dd04adf47226a9d0c7010142bd51934ce6604089f4fa",
+   "gt_sha256": "7b5cf39ea622683c1939f35f4878bb9971e7989ccf32d380677881a53e00e914"
+  },
+  {
+   "dataset": "kdoc_ko_v02",
+   "id": "kdv2-152",
+   "role": "calibration",
+   "group": "79ca748a1f66828a",
+   "family": "79ca748a1f66828a",
+   "language": "ko",
+   "kind": "Statistics",
+   "image_sha256": "b907bba2765577832ff0ffbf76612799fbdd41cfdd44a109e935c97e5a8dd287",
+   "gt_sha256": "5636ad86e2576c07fc439b3e367edde44d71acdf5b9393ae28996b1f9fec5bd7"
+  },
+  {
+   "dataset": "kdoc_ko_v02",
+   "id": "kdv2-161",
+   "role": "calibration",
+   "group": "53a3f1433e2a2a97",
+   "family": "53a3f1433e2a2a97",
+   "language": "ko",
+   "kind": "Statistics",
+   "image_sha256": "1f9571802589e740a6940b20e94e53054f1a8661e7ea9c56050c9393b984783b",
+   "gt_sha256": "8d9705d1289efcda3e3060db65429f04de2c133b6c8170c601660e42df1af1cc"
+  },
+  {
+   "dataset": "kdoc_ko_v02",
+   "id": "kdv2-166",
+   "role": "calibration",
+   "group": "b5d1d6394a706b38",
+   "family": "b5d1d6394a706b38",
+   "language": "ko",
+   "kind": "Statistics",
+   "image_sha256": "3fce5b98429be74360ff2a6d42d72a64e8aa5fa126ee4815b7b489136538be41",
+   "gt_sha256": "eb72004d033686708bdb74f4146cf1936b90b916ec8131942807e57ab88c7416"
+  },
+  {
+   "dataset": "kdoc_ko_v02",
+   "id": "kdv2-175",
+   "role": "calibration",
+   "group": "21b747246bb44d9b",
+   "family": "21b747246bb44d9b",
+   "language": "ko",
+   "kind": "Statistics",
+   "image_sha256": "2c5ce03aae958056bb25b151c84d9bbd3b25c090068dff25c1bc5c4a24d10d30",
+   "gt_sha256": "97d82becd5a2b5ba2e363234524586a6e361dd412f9475adc1cd692a45fceeeb"
+  },
+  {
+   "dataset": "kdoc_ko_v02",
+   "id": "kdv2-176",
+   "role": "calibration",
+   "group": "7ebd3f7b23a83965",
+   "family": "7ebd3f7b23a83965",
+   "language": "ko",
+   "kind": "Statistics",
+   "image_sha256": "b40fc242c305ae677f0c22629860b414c622f7c9b45ac99ff8dee4e301f1c41d",
+   "gt_sha256": "0635c2797484353f3ac3d21a86ba9d73a04525291c9a2d336cf177cbb4b7105f"
+  }
+ ]
+}

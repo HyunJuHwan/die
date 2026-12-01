@@ -217,3 +217,16 @@ ONNX 가중치는 Paddle 가중치를 공식 배포자(PaddlePaddle HF 조직)�
 | microsoft/Recognizers-Text | – | MIT | 조사만 (DocSemantic 참고) | 미사용 |
 | ePapyrus TextSense | 상용 | 상용 | 공개 웹페이지 정보만 인용 | 해당 없음 |
 - 실측 경고: Paddle이 "compiled with CUDNN 9.9, runtime 9.5"라고 경고한다. 휠이 cuDNN 9.5.1.17로 고정되어 있어 그대로 두었다. 정확도 영향은 OCR_BASELINE_REPORT §3에서 CPU 결과와 비교해 확인했다.
+
+### H.7 2026-12-01 갱신 — DocOCR v0.2 데이터 용도 변경 (주인 결정 D1)
+
+| 데이터셋 | 사용분 | 라이선스·의무 | 용도 (변경 후) | 하지 않는 것 |
+|---|---|---|---|---|
+| KDoc-OCRBench-V2 @e94ba5be — 기존 48장 | 변경 없음 | H.3과 같음 | **Legacy Regression** (v0.1 ↔ v0.2 비교·회귀 평가). 튜닝하지 않는다 | – |
+| KDoc-OCRBench-V2 @e94ba5be — v0.2 pool 178장 (52.5 MB, verified `text_present` 1,496건, "이용허락범위 제한없음" 145 + 공공누리 1유형 33) | 원본 그룹(`source_url`)이 기존 48장과 겹치지 않는 그룹당 1페이지 (`pool_v02.json`) | annotation CC BY 4.0 © ONTHEIT. 공공누리 1유형 33개는 출처 표시 의무(문구는 git 제외 `data/.../pool_v02.json`의 attribution) | **OCR 파이프라인 파라미터 튜닝 + 평가** (Tuning / Validation / Final Blind Test 역할, `evaluation/profiles/splits_v02.json`) | 모델 학습·파인튜닝, 데이터 재배포, 원본 외부 전송. 저장소에 이미지·원문을 넣지 않는다(D9) |
+| 〃 Calibration 역할 30장 | 분할만 해 둠 | 위와 같음 | **보류**: confidence calibration, 공백 logit bias 학습, INT8 calibration에 쓰는 것이 라이선스·내부 정책상 허용되는지 **확인되지 않았다**(D1). 확인 전에는 이 용도로 쓰지 않는다 | – |
+| DocLayNet v1.2 test shard 4 @0daf9310 — 기존 40장 | 변경 없음 | CDLA-Permissive-1.0 © IBM | Legacy Regression | – |
+| DocLayNet v1.2 test shard 4 — v0.2 영어 81장 (기존 40장의 원본 문서 11개 밖의 문서 5개) | Tuning 2문서 20장, Validation 2문서 9장, Final Blind 1문서(japanese_laws 영어 번역, 52장 중 20장) | CDLA-Permissive-1.0 (튜닝·평가 허용) | 튜닝 + 평가 | 재배포. 실패 사례 crop을 저장소에 넣으려면 출처 표시 확인 후(D9) |
+
+- 근거: KDoc PDF의 라이선스(공공누리 1유형: 출처 표시 조건으로 상업적 이용·변경 허용, "이용허락범위 제한없음")와 annotation CC BY 4.0은 문서상 파라미터 튜닝을 막지 않는다. 그러나 주인 결정(D1)이 calibration·logit bias·INT8 보정을 "별도 확인" 대상으로 지정했으므로, 그 확인 전까지 해당 용도에 KDoc을 쓰지 않는다.
+

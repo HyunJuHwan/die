@@ -8,11 +8,12 @@
   "license": "Annotations CC BY 4.0 (c) ONTHEIT; PDFs: 677 'no restriction', 172 KOGL Type 1 (attribution per file in licenses.csv)",
   "license_status": "conditional",
   "usage": [
-    "internal_eval"
+    "internal_eval",
+    "tuning"
   ],
   "attribution": "Tests (c) ONTHEIT, CC BY 4.0. KOGL Type 1 PDFs require the publisher attribution string from licenses.csv.",
   "copyright_notice": "Source PDFs are not relicensed by ONTHEIT.",
-  "notes": "Total 280,666,190 bytes. DocOCR v0.1 subset (2026-11-30): 48 PDFs, 12 per category, chosen by sha256(filename) order among PDFs with verified text_present tests (scripts/fetch_kdoc_subset.py); 274 text_present tests used. 37 'no restriction', 11 KOGL Type 1 (attribution per entry). Also fetched: text_present.jsonl, licenses.csv, categories.jsonl, README.md. Evaluation only; never used for training or tuning.",
+  "notes": "Total 280,666,190 bytes. DocOCR v0.1 subset (2026-11-30): 48 PDFs, 12 per category, chosen by sha256(filename) order among PDFs with verified text_present tests (scripts/fetch_kdoc_subset.py); 274 text_present tests used. 37 'no restriction', 11 KOGL Type 1 (attribution per entry). Also fetched: text_present.jsonl, licenses.csv, categories.jsonl, README.md. Evaluation only; never used for training or tuning. | v0.2 (2026-12-01, owner decision D1): usage extended to OCR *pipeline* parameter tuning + evaluation (no model training, no redistribution, no external transfer). The legacy 48 stay evaluation-only (Legacy Regression role). v0.2 pool: 178 further PDFs (52,467,364 bytes, 1,496 verified text_present tests, 145 'no restriction' + 33 KOGL Type 1), one page per source_url group, no group shared with the legacy 48; hashes in evaluation/profiles/kdoc_pool_v02.json; roles in evaluation/profiles/splits_v02.json. Use for confidence calibration, space-logit-bias fitting or INT8 calibration is NOT confirmed -> not used until the owner confirms.",
   "entries": [
     {
       "doc_id": "kdoc000",

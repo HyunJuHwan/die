@@ -13,6 +13,13 @@ Output: data/datasets/ocr_eval/doclaynet_en_raw/<page_hash[:16]>.pdf  (single-pa
 Selection is deterministic: collections that are English by construction are scanned in
 ``page_hash`` order; a page is kept if it has >= 10 text cells and an English stop-word share
 >= 8 % of its words (rejects the German/Japanese/Chinese collections that share the shard).
+
+``--v02`` (DocOCR v0.2, approval §2): every English page of the shard whose source document
+(``original_filename``) is *not* one of the documents behind the legacy 40 pages is written to
+``data/datasets/ocr_eval/doclaynet_en_v02_raw/``. Collections: manuals, both English patent
+collections and ``japanese_laws`` (official English translations; verified by text inspection,
+2026-12-01). Same cell and stop-word filters. Roles (Tuning / Validation / Blind) are assigned
+later per document (``evaluation/ocr_profiles.py``); no page of a legacy document is used.
 """
 
 from __future__ import annotations
@@ -36,9 +43,45 @@ def english_share(texts: list[str]) -> float:
     return sum(w in EN_STOP for w in words) / len(words) if words else 0.0
 
 
+V02_COLLECTIONS = {"manuals", "patents_euv_sensitivity", "patents_ep", "japanese_laws"}
+OUT_V02 = ROOT / "data" / "datasets" / "ocr_eval" / "doclaynet_en_v02_raw"
+
+
+def main_v02() -> int:
+    import pyarrow.parquet as pq
+
+    legacy_docs = {json.loads(p.read_text(encoding="utf-8"))["metadata"]["original_filename"]
+                   for p in OUT.glob("*.json")}
+    if len(legacy_docs) != 11:
+        raise SystemExit("legacy raw set missing or changed (expected 11 source documents)")
+    f = pq.ParquetFile(SHARD)
+    OUT_V02.mkdir(parents=True, exist_ok=True)
+    kept: dict[str, int] = {}
+    for g in range(f.num_row_groups):
+        tab = f.read_row_group(g, columns=["pdf_cells", "pdf", "metadata"]).to_pylist()
+        for row in tab:
+            m = row["metadata"]
+            if m["collection"] not in V02_COLLECTIONS or m["original_filename"] in legacy_docs:
+                continue
+            cells = [c for group in row["pdf_cells"] for c in group if c["text"].strip()]
+            if len(cells) < 10 or english_share([c["text"] for c in cells]) < 0.08:
+                continue
+            pid = m["page_hash"][:16]
+            (OUT_V02 / f"{pid}.pdf").write_bytes(row["pdf"])
+            (OUT_V02 / f"{pid}.json").write_text(json.dumps({
+                "id": pid, "metadata": m,
+                "cells": [{"bbox_coco_xywh": c["bbox"], "text": c["text"]} for c in cells],
+            }, ensure_ascii=False), encoding="utf-8")
+            kept[m["collection"]] = kept.get(m["collection"], 0) + 1
+    print(json.dumps({"kept": sum(kept.values()), "per_collection": kept}))
+    return 0
+
+
 def main() -> int:
     import pyarrow.parquet as pq
 
+    if "--v02" in sys.argv[1:]:
+        return main_v02()
     f = pq.ParquetFile(SHARD)
     meta = f.read(columns=["metadata"]).column("metadata").to_pylist()
     order = sorted(range(len(meta)), key=lambda i: meta[i]["page_hash"])

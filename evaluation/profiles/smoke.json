@@ -1,0 +1,144 @@
+{
+ "name": "smoke",
+ "split_version": "v02-1",
+ "description": "10 pages taken from dev (ko 4, en 3, mixed 3) for quick regression",
+ "sealed": false,
+ "access_logged": false,
+ "pages": 10,
+ "groups": 10,
+ "families": 7,
+ "by_dataset": {
+  "doclaynet_en_v02": 2,
+  "kdoc_ko_v02": 2,
+  "smoke": 6
+ },
+ "by_language": {
+  "en": 3,
+  "ko": 4,
+  "mixed": 3
+ },
+ "by_kind": {
+  "Reports": 1,
+  "Statistics": 1,
+  "en_text": 1,
+  "hybrid": 1,
+  "invoice": 1,
+  "ko_text": 1,
+  "manuals": 1,
+  "mixed_koen": 1,
+  "multi_column": 1,
+  "patents_euv_sensitivity": 1
+ },
+ "entries": [
+  {
+   "dataset": "doclaynet_en_v02",
+   "id": "a5fa28a7e5155972",
+   "role": "tuning",
+   "group": "4766d2dd025b2009",
+   "family": "4766d2dd025b2009",
+   "language": "en",
+   "kind": "manuals",
+   "image_sha256": "9849a303902479c4c0c753d7bd6ea419a5337975d759132fb9669048fb7cc0a3",
+   "gt_sha256": "a09987f381048eeff185be15e9b94ff56cee3f4b6c6637f952a32ba9683d66f7"
+  },
+  {
+   "dataset": "doclaynet_en_v02",
+   "id": "d257f3a14d5097b8",
+   "role": "tuning",
+   "group": "eba07e2e4b5f10ca",
+   "family": "eba07e2e4b5f10ca",
+   "language": "en",
+   "kind": "patents_euv_sensitivity",
+   "image_sha256": "af73b446bbc8a0955c4ef74c80fde8eeb749db6b61f72571d89009ff5f23995f",
+   "gt_sha256": "1ad1ab848568b3e59545987651bc85269df8ae4ec329c999a3c9c0f5ac40f13d"
+  },
+  {
+   "dataset": "kdoc_ko_v02",
+   "id": "kdv2-127",
+   "role": "tuning",
+   "group": "cd0eab713e931e5b",
+   "family": "cd0eab713e931e5b",
+   "language": "ko",
+   "kind": "Reports",
+   "image_sha256": "6db6a138bab88bffe1242231441532d60495ed5df5943aa3d6554d01634a45ac",
+   "gt_sha256": "fb208286273f360acdafa6502787ff2b174b398e809620199c8f95b6dcbcea7a"
+  },
+  {
+   "dataset": "kdoc_ko_v02",
+   "id": "kdv2-163",
+   "role": "tuning",
+   "group": "a97f1adea505e7cc",
+   "family": "a97f1adea505e7cc",
+   "language": "ko",
+   "kind": "Statistics",
+   "image_sha256": "654ad001daf6a27dc9e1dda54cff7cbd4b8e5ad99c8f76099954e9c2dc556118",
+   "gt_sha256": "9e7576bb79f7ceb90098c8c7961c774856b2d31dca9e2222e472a54f6b836de2"
+  },
+  {
+   "dataset": "smoke",
+   "id": "en_text-000#p0",
+   "role": "legacy",
+   "group": "362f5e31169dc7f9",
+   "family": "06b9e7f972f3d22b",
+   "language": "en",
+   "kind": "en_text",
+   "image_sha256": "7dcb58d220e595bdb2cd6d56fc15a2102298d9552401404e7b20f5328b1eefef",
+   "gt_sha256": "eb71d1561e5cd5665d444509487d2346cabebb791dd2a1bd4b4c25d4fd1640cb"
+  },
+  {
+   "dataset": "smoke",
+   "id": "hybrid-000#p0",
+   "role": "legacy",
+   "group": "dff389fdf8014a1f",
+   "family": "dff389fdf8014a1f",
+   "language": "mixed",
+   "kind": "hybrid",
+   "image_sha256": "ff86631d2cb99b338e0d4c9f2ca7f4d8c6fc07acd84b15cdb04cf54fac6c3bf2",
+   "gt_sha256": "0a1aa796e7354e4cd2310cf39821e5e45f3aa0990a5b4e3313ccbc0d9cffa957"
+  },
+  {
+   "dataset": "smoke",
+   "id": "invoice-000#p0",
+   "role": "legacy",
+   "group": "153a4bbe02636581",
+   "family": "06b9e7f972f3d22b",
+   "language": "ko",
+   "kind": "invoice",
+   "image_sha256": "2c5974a0416b3dc8f015616c36c5eb7505989f9ba5dd31d6a6626bcbe5ce14ad",
+   "gt_sha256": "5d10c386ce4c46996a3244be6f433406871b6923e861ef1a0eac42eaa7d48cb4"
+  },
+  {
+   "dataset": "smoke",
+   "id": "ko_text-000#p0",
+   "role": "legacy",
+   "group": "777c111e6cade390",
+   "family": "06b9e7f972f3d22b",
+   "language": "ko",
+   "kind": "ko_text",
+   "image_sha256": "88bfea82c25a5b3aa20490aa41478c240b923f9fa9147859e26cbb05692a64ae",
+   "gt_sha256": "19fe36631190dfb64693fa726cbb66cf1be56e3e14e991911a94b61d7f00ce4b"
+  },
+  {
+   "dataset": "smoke",
+   "id": "mixed_koen-000#p0",
+   "role": "legacy",
+   "group": "961732539e63425b",
+   "family": "06b9e7f972f3d22b",
+   "language": "mixed",
+   "kind": "mixed_koen",
+   "image_sha256": "9f9561df3730a61cbeec79bb13bed0a0c2f34612be99b5ddef218c095ef7e5c1",
+   "gt_sha256": "b2cf1e66df7466e7fa603023dff478b4dda64bde843c6fd036047cc4fc5bcef1"
+  },
+  {
+   "dataset": "smoke",
+   "id": "multi_column-000#p0",
+   "role": "legacy",
+   "group": "0838c1ac9d2ea058",
+   "family": "0838c1ac9d2ea058",
+   "language": "mixed",
+   "kind": "multi_column",
+   "image_sha256": "2df33589adebe625b78b08fc318f35d3be048c8fcb8eb6f96e4a694ef92d284e",
+   "gt_sha256": "2ed9df4b86ced7c2ae963a2dcc3be8391437a44006b279c3aecf2c32abef79ad"
+  }
+ ]
+}

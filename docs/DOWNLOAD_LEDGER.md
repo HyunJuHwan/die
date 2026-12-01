@@ -21,7 +21,10 @@
 | 2026-11-30 | `.venv-ref-gpu` (paddlepaddle-gpu 3.3.1 + nvidia CUDA 12.6/cuDNN 9.5 pip 런타임 2.3 GB 포함) | **3.7 GB** | `.venv-ref-gpu/` | 공식 PaddleOCR GPU 참조 (주인 승인 Item #11) |
 | 2026-11-30 | `.venv-rapid` (rapidocr 3.10.0 + onnxruntime 1.32.0 CPU) | 0.28 GB | `.venv-rapid/` | RapidOCR 같은 조건 비교 (Item #11) |
 | 2026-11-30 | RapidOCRLite 저장소 shallow clone (읽기 전용) | < 0.05 GB | `data/third_party/research/` | 조사 |
-| | **Total** | **≈ 8.8 GB** (2026-12-01 휠 보관본 0.58 GB 삭제 후. 이전 9.4 GB) | | 승인 예산 10 GB. 남은 여유는 약 1.2 GB다. 그보다 큰 추가 설치(예: Paddle 다른 버전 약 0.7 GB와 RapidOCR GPU 약 2.3 GB를 함께)는 별도 승인이 필요하다 |
+| 2026-12-01 | KDoc-OCRBench-V2 v0.2 pool PDF 178개 (D1 승인, 원본 그룹이 기존 48장과 겹치지 않음, 그룹당 1페이지). `scripts/fetch_kdoc_subset.py --pool v02`, 2026-12-01T04:24–04:28Z | **52.5 MB** (52,467,364 bytes) | `data/datasets/kdoc_ocrbench_v2/pdfs/` | v0.2 Tuning·Calibration·Validation·Final Blind Test (해시: `evaluation/profiles/kdoc_pool_v02.json`) |
+| 2026-12-01 | DocLayNet shard 4의 다른 영어 페이지 81개 추출 | 0 (다운로드 없음, 이미 받은 shard) | `data/datasets/ocr_eval/doclaynet_en_v02_raw/` | v0.2 Tuning·Validation·Blind |
+| | **Total** | **≈ 8.85 GB** (2026-12-01 v0.2 KDoc 추가분 52.5 MB 포함) | | 승인 예산 10 GB. **남은 여유 약 1.15 GB** (D3: TensorRT·Paddle 다른 버전·venv 재구축 금지) |
+| | (이전 합계) | ≈ 8.8 GB (2026-12-01 휠 보관본 0.58 GB 삭제 후. 이전 9.4 GB) | | 승인 예산 10 GB. 남은 여유는 약 1.2 GB다. 그보다 큰 추가 설치(예: Paddle 다른 버전 약 0.7 GB와 RapidOCR GPU 약 2.3 GB를 함께)는 별도 승인이 필요하다 |
 
 ### 2026-12-01 캐시 정리 (주인 승인 Item #11)
 
