@@ -137,3 +137,19 @@ def test_config_accepts_json_dicts_and_keeps_default_hash_fields() -> None:
     assert pol == DecodePolicy(mode="selective", sel_tau=0.7, space_bias_ko=0.5)
     d = DocOCRConfig()
     assert all(getattr(d, k) == v for k, v in V02_FIELDS.items())
+
+
+@pytest.mark.parametrize("beta", [-2.0, -1.0, -0.25, 0.25, 1.0, 2.0])
+def test_biased_greedy_line_equals_materialised_bias(beta: float) -> None:
+    """The fast path must give exactly the labels (and the same probabilities up to float32
+    rounding) as decoding the explicitly biased and renormalised matrix."""
+    from document_intelligence.ocr.ctc import biased_greedy_line
+
+    rng = np.random.default_rng(abs(int(beta * 100)) + 7)
+    for _ in range(50):
+        logits = rng.normal(size=(30, 12)).astype(np.float32) * 3
+        p = np.exp(logits) / np.exp(logits).sum(axis=1, keepdims=True)
+        fast = biased_greedy_line(p.astype(np.float32), 11, beta)
+        ref = greedy_decode(apply_space_bias(p.astype(np.float32), 11, beta)[None])[0]
+        assert fast.indices == ref.indices and fast.char_frames == ref.char_frames
+        assert np.allclose(fast.char_probs, ref.char_probs, atol=1e-6)

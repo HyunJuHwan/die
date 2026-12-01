@@ -91,22 +91,63 @@ def greedy_decode(probs: F32Array, blank: int = 0) -> list[CTCHypothesis]:
     idx = p.argmax(axis=2)  # N×T
     mx = np.take_along_axis(p, idx[..., None], axis=2)[..., 0]  # N×T
     for n in range(p.shape[0]):
-        seq, prob = idx[n], mx[n]
-        t_len = len(seq)
-        # Run boundaries: a new run starts where the class changes.
-        starts = np.flatnonzero(np.r_[True, seq[1:] != seq[:-1]])
-        ends = np.r_[starts[1:], t_len]
-        keep = seq[starts] != blank
-        s_k, e_k = starts[keep], ends[keep]
-        hyp = CTCHypothesis(
-            indices=[int(i) for i in seq[s_k]],
-            char_probs=[float(prob[s]) for s in s_k],
-            char_max_probs=[float(prob[s:e].max()) for s, e in zip(s_k, e_k, strict=True)],
-            char_frames=[(int(s), int(e)) for s, e in zip(s_k, e_k, strict=True)],
-            log_prob=float(np.log(np.maximum(prob, 1e-30)).sum()),
-        )
-        out.append(hyp)
+        out.append(_path_hypothesis(idx[n], mx[n], blank))
     return out
+
+
+def _path_hypothesis(seq: object, prob: object, blank: int = 0) -> CTCHypothesis:
+    """Collapse one best path (frame labels ``seq`` with their probabilities ``prob``)."""
+    import numpy as np
+
+    seq_a = np.asarray(seq)
+    prob_a = np.asarray(prob)
+    t_len = len(seq_a)
+    # Run boundaries: a new run starts where the class changes.
+    starts = np.flatnonzero(np.r_[True, seq_a[1:] != seq_a[:-1]])
+    ends = np.r_[starts[1:], t_len]
+    keep = seq_a[starts] != blank
+    s_k, e_k = starts[keep], ends[keep]
+    return CTCHypothesis(
+        indices=[int(i) for i in seq_a[s_k]],
+        char_probs=[float(prob_a[s]) for s in s_k],
+        char_max_probs=[float(prob_a[s:e].max()) for s, e in zip(s_k, e_k, strict=True)],
+        char_frames=[(int(s), int(e)) for s, e in zip(s_k, e_k, strict=True)],
+        log_prob=float(np.log(np.maximum(prob_a, 1e-30)).sum()),
+    )
+
+
+def biased_greedy_line(probs: F32Array, space: int, beta: float, blank: int = 0
+                       ) -> CTCHypothesis:
+    """Greedy decoding of one line ``T×C`` after the space bias, without materialising the
+    biased matrix: only the space column is rescaled (× e^β) and every frame is divided by its
+    new sum ``Z = 1 + p_space (e^β − 1)``. Dividing a whole frame by ``Z`` does not change its
+    argmax, so the best path only changes where the scaled space overtakes the best class
+    (β > 0) or where the space was best and falls below the best non-space class (β < 0).
+    Same result as ``greedy_decode(apply_space_bias(...))`` (tested), O(T·C) once instead of
+    copying the matrix to float64."""
+    import numpy as np
+
+    if probs.shape[0] == 0:
+        return CTCHypothesis([], [], [], [], 0.0)
+    e = math.exp(beta)
+    t = np.arange(probs.shape[0])
+    idx = probs.argmax(axis=1)
+    mx = probs[t, idx].astype(np.float64)
+    ps = probs[:, space].astype(np.float64) * e
+    is_sp = idx == space
+    if beta < 0 and is_sp.any():
+        rows = np.flatnonzero(is_sp)
+        sub = probs[rows].copy()
+        sub[:, space] = -1.0
+        alt = sub.argmax(axis=1)
+        altv = sub[np.arange(len(rows)), alt].astype(np.float64)
+        take = altv > ps[rows]
+        idx[rows[take]] = alt[take]
+    elif beta > 0:
+        idx[(~is_sp) & (ps > mx)] = space
+    z = 1.0 + probs[:, space].astype(np.float64) * (e - 1.0)
+    num = np.where(idx == space, ps, probs[t, idx].astype(np.float64))
+    return _path_hypothesis(idx, (num / z).astype(np.float32), blank)
 
 
 def sequence_log_prob(probs: F32Array, labels: list[int], blank: int = 0) -> float:
@@ -357,19 +398,22 @@ def decode_lines(probs: F32Array, policy: DecodePolicy, *, space: int | None,
     for n in range(p.shape[0]):
         pn = p[n]
         g = greedy[n]
+        beta = 0.0
         if policy.biased and space is not None:
             beta = policy.space_bias_ko if is_hangul(g.indices) else policy.space_bias_lat  # type: ignore[operator]
-            if beta:
-                pn = apply_space_bias(pn, space, beta)
-                biased += 1
+            biased += int(bool(beta))
+        near_tie = False
+        if policy.mode == "selective" and policy.sel_margin > 0 and space is not None:
+            near_tie = space_near_tie(apply_space_bias(pn, space, beta) if beta else pn, space,
+                                      policy.sel_margin, blank)
         use_beam = policy.mode == "beam" or (policy.mode == "selective" and (
-            (bool(g.char_probs) and min(g.char_probs) < policy.sel_tau)
-            or (space is not None and space_near_tie(pn, space, policy.sel_margin, blank))))
+            (bool(g.char_probs) and min(g.char_probs) < policy.sel_tau) or near_tie))
         if use_beam:
-            final.append(beam_decode(pn[None], beam=policy.beam_width, blank=blank)[0])
+            pb = apply_space_bias(pn, space, beta) if beta and space is not None else pn
+            final.append(beam_decode(pb[None], beam=policy.beam_width, blank=blank)[0])
             beams += 1
-        elif pn is p[n]:
-            final.append(g)
+        elif beta and space is not None:
+            final.append(biased_greedy_line(pn, space, beta, blank))
         else:
-            final.append(greedy_decode(pn[None], blank)[0])
+            final.append(g)
     return DecodeResult(final=final, greedy=greedy, beam_lines=beams, biased_lines=biased)

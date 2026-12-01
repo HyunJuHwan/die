@@ -102,10 +102,9 @@ def review_missed(run_dir: Path, system: str, dataset: str = "doclaynet_en",
                                "quad": g.quad, **info})
     picked: list[dict[str, Any]] = []
     bands = sorted(by_h)
-    for k in range(sample):
-        band = bands[k % len(bands)] if bands else None
-        if band and by_h[band]:
-            lst = by_h[band]
+    for k in range(sample if bands else 0):
+        lst = by_h[bands[k % len(bands)]]
+        if lst:
             picked.append(lst[(k * 7919) % len(lst)])
     if sheet_dir is not None:
         _write_sheet(sheet_dir, dataset, picked, samples)
