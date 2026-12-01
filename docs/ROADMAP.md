@@ -4,7 +4,7 @@
 
 | 항목 | 상태 |
 |---|---|
-| 환경 분석 | ✅ (Windows 11 / i7-14700F / 15.8GB / RTX 3050 8GB / Py 3.13 / uv 0.13.10) |
+| 환경 분석 | ✅ (Windows 11 / i7-14700F / 32GB (31.8GB 사용 가능, 2026-11-30 정정) / RTX 3050 8GB / Py 3.13 / uv 0.13.10) |
 | 모델·라이선스 조사, 경쟁 기술 비교 | ✅ RESEARCH.md, MODEL_COMPARISON.md |
 | 라이선스 정책 및 인벤토리 | ✅ |
 | 초기 후보 선정 | ✅ ADR-0006 (실측 전 잠정안) |
@@ -61,7 +61,7 @@
 | M1 Foundation Correction | ✅ | ADR-0007~0010. Runtime 실측 완료, License Gate v2, Capability Registry, Git 체크포인트 |
 | M2 Document Input | ✅ | PDF/이미지 loader, Page Analyzer, Native Fast Path, 좌표 변환 검증, 입력 제한, 격리 실행과 timeout |
 | M3 Benchmark Infrastructure | ✅ | 합성 생성기, manifest, 지표(parity 검증), harness, 자원 측정, 리포트, Regression Gate |
-| M4 Fast OCR & Layout | ⏭ 다음 | 순서: PP-OCRv5 ONNX(det + ko/en rec) → Docling heron → PP-DocLayoutV3. Tesseract는 시스템 설치 승인 후 진행 |
+| M4 Fast OCR & Layout | 🚧 진행 | **DocOCR v0.1 완료 (2026-11-30, ADR-0012)**: PP-OCRv5 ONNX det + ko/en rec 독립 실행, 전·후처리·CTC 직접 구현, 공식 PaddleOCR·Tesseract 비교, 실측 리포트(docs/research/OCR_BASELINE_REPORT.md). 남은 순서: Docling heron → PP-DocLayoutV3 |
 | M5 Local VLM | ⏭ | PaddleOCR-VL v1 (transformers ≥5.0 네이티브, bf16). 가용 VRAM 약 5.3GB 기준으로 실측 |
 | M6 Minimal E2E | ⏭ | |
 
@@ -75,7 +75,7 @@ Phase 1–5 구조는 유지한다. 그 위에 두 연구 트랙을 병행한다
 
 | 단계 | 내용 | 시점 | 전제 |
 |---|---|---|---|
-| R-OCR-1 | PP-OCRv5 ONNX 통합 과정에서 전·후처리를 **직접 구현**한다: 입력 정규화와 리사이즈, DB 확률 맵 → 폴리곤과 unclip, 회전 crop, CTC greedy/beam 디코딩. 노트 R-003~R-005 | Phase 1 M4 | 모델 다운로드 (승인 범위 내) |
+| R-OCR-1 | ✅ (DocOCR v0.1) PP-OCRv5 ONNX 통합 과정에서 전·후처리를 **직접 구현**한다: 입력 정규화와 리사이즈, DB 확률 맵 → 폴리곤과 unclip, 회전 crop, CTC greedy/beam 디코딩. 노트 R-003~R-007 | Phase 1 M4 | 모델 다운로드 (승인 범위 내) |
 | R-OCR-2 | 알고리즘 해부와 재현: DBNet / DBNet++, CRAFT(검출), CRNN+CTC, SVTR(인식). ONNX 그래프와 논문 구조를 대조하고, 각 구성요소의 기여를 Ablation으로 확인 | Phase 2와 병행 | R-OCR-1 |
 | R-OCR-3 | 한국어 인식 개선 연구: 오류 분석(음절 vs 자모 CER, 유사 글자 혼동 행렬), 사전·디코딩 개선, 합성 학습 데이터 생성기(자체 폰트 라이선스 클린) | Phase 2–3 | 평가셋 (KDoc + 자체) |
 | R-OCR-4 | 파인튜닝: PP-OCRv5 recognizer 또는 SVTR 계열을 한국어·도메인에 맞춰 조정. Loss·구조 변경 실험 (학습 프레임워크는 실측 후 결정) | Phase 3 | GPU 학습 환경 (현재 RTX 3050에서 가능한 범위부터) |
@@ -101,3 +101,17 @@ Phase 1–5 구조는 유지한다. 그 위에 두 연구 트랙을 병행한다
 | # | 사항 |
 |---|---|
 | A6 | C++ 툴체인 설치 (MSVC Build Tools 또는 WSL2 Linux). 둘 다 시스템 수준 변경이다. MSVC Build Tools 사용 조건(개인 개발자 / Community 조건)은 설치 전에 확인한다 |
+
+## 장기 연구 트랙 확장 (2026-11-30, 주인 지시 Item #11)
+
+DocOCR v0.1 이후의 연구 방향이다. **지금은 계획만 있고 착수하지 않았다.** 착수하려면 별도 지시가 필요하다. 각 항목의 근거는 docs/research/COMPETITIVE_RESEARCH.md §7과 OCR_BASELINE_REPORT.md에 있다.
+
+| 트랙 | 연구 항목 | v0.1 실측 근거 |
+|---|---|---|
+| **DocOCR** | Adaptive Crop · Adaptive Resolution · Selective Recognition Retry · Script-aware Recognition · Korean Jamo Error Analysis | 1–2 px crop 차이로 줄 텍스트 5.7–11.2% 변동. 검출 해상도와 속도의 곡선(E5). KDoc 실패의 54%가 띄어쓰기, 15%가 사전 미포함 문자 |
+| **DocRuntime** | Python/C++ Numerical Parity · CPU/GPU Execution Parity · Low-resource Native Inference | parity 도구(`docintel ocr parity`). TF32 on/off 실측. RapidOCRLite의 bit-exact 포팅 사례 |
+| **DocSemantic** | Word Sense Disambiguation · Korean Natural-language Number Parsing · Typed Value Normalization · NER · Entity Linking · Semantic Relation Extraction · Locale-aware Normalization | Recognizers-Text의 한국어 DateTime은 Specs-only |
+| **DocVerifier** | Source Grounding · Mathematical Consistency Verification · Cross-model Verification · Confidence Calibration · Uncertainty-aware Selective Retry | 기존 verification primitives. OCR confidence는 `model_raw` 상태 |
+| **DocIndex** | Structure-aware Chunking · Contextual Embedding · Dense/Sparse Hybrid Retrieval · Numeric and Date Metadata Filtering · Source Provenance | UDR provenance와 bbox |
+
+DocOCR v0.1 Baseline은 2026-11-30에 고정했다(OCR_BASELINE_REPORT.md). v0.2 최적화, 모델 학습, C++ 런타임은 시작하지 않았다.

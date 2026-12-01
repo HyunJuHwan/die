@@ -151,3 +151,69 @@
 ### G.4 데이터셋 manifest
 
 각 데이터셋의 manifest는 `evaluation/datasets/<name>/manifest.json`에 있다. `smoke`는 생성 데이터(internal)다. `kdoc_ocrbench_v2`(COND), `doclaynet_v12_test`(ALLOW), `pubtabnet_val`(REVIEW, 소스 미정)은 메타데이터만 등록했고 아직 다운로드하지 않았다.
+
+## H. 2026-11-30 갱신 — DocOCR v0.1
+
+### H.1 모델 파일 (다운로드 완료, `configs/models.lock.json`에 SHA-256 기록, `models/`는 git 제외)
+
+| 모델 | 리비전 | 파일 SHA-256 (앞 12자) | 코드 / 가중치 | 사용 범위 | 판정 |
+|---|---|---|---|---|---|
+| PaddlePaddle/PP-OCRv5_mobile_det_onnx | e6f4fa85 | onnx `a431985659dc`, yml `98069072e1b6` | Apache-2.0 / Apache-2.0 (카드 메타데이터) | DocOCR 검출 | ALLOW, product 게이트는 A1 결정 전까지 `partial`로 차단 |
+| PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx | 5c6f574b | onnx `92f0b7785e64`, yml `f757fa1c40e9` | 동일 | DocOCR 인식 (ko+en) | 동일 |
+| PaddlePaddle/en_PP-OCRv5_mobile_rec_onnx | 3fafbc3b | onnx `b5f833dfc5d0`, yml `27e91d0582f4` | 동일 | DocOCR 인식 (en) | 동일 |
+| tesseract-ocr/tessdata_best kor, eng | e12c65a9 | lock 참조 | Apache-2.0 | Baseline B1 | ALLOW |
+| PaddlePaddle/PP-OCRv5_mobile_det, korean_PP-OCRv5_mobile_rec, en_PP-OCRv5_mobile_rec (Paddle Inference 형식, HF) | det `0d63e78e` (HF 캐시 메타데이터) | `inference.yml`은 ONNX 배포본과 바이트 단위로 같음 (det `98069072e1b6`, ko rec `f757fa1c40e9`) | Apache-2.0 | **공식 참조 실행 전용** (`.venv-ref`, `data/third_party/paddlex_cache`) | ALLOW (benchmark) |
+
+ONNX 가중치는 Paddle 가중치를 공식 배포자(PaddlePaddle HF 조직)가 변환한 것이다. 변환해도 원본 Apache-2.0 고지 의무는 그대로 남는다(LICENSE_POLICY §3).
+
+### H.2 소프트웨어
+
+| 항목 | 라이선스 | 범위 | 판정 | 비고 |
+|---|---|---|---|---|
+| PyYAML 6.x | MIT | `vision` extra (ML env) | ALLOW | `inference.yml` 파싱. `safe_load`만 사용 |
+| Tesseract 5.4.0.20240606 (UB Mannheim Windows 빌드, 주인이 winget으로 설치) | Apache-2.0 (tesseract, leptonica BSD-2) | **시스템 설치, benchmark 전용** | COND (benchmark) | CLI subprocess로만 호출한다. 링크하지도, 재배포하지도 않는다. 설치본에 번들된 DLL 중 **LGPL**: cairo(LGPL-2.1/MPL-1.1), pango, glib/gio/gobject, fribidi, libthai, libdatrie, libintl, libiconv(LGPL). 그 밖에 harfbuzz(MIT), ICU 75(Unicode), OpenSSL 3 libcrypto(Apache-2.0), libarchive(BSD-2), libpng/zlib/libjpeg-turbo/libtiff/libwebp/openjpeg(허용형) 등. 파일 목록은 `C:\Program Files\Tesseract-OCR`에서 2026-11-30에 확인했다. 제품에 Tesseract를 넣으려면 별도 검토가 필요하다 |
+| `.venv-ref` (Python 3.12, **benchmark 전용**, git 제외, 제품 미포함): paddlepaddle 3.3.1, paddleocr 3.7.0, paddlex 3.7.2, opencv-contrib-python 4.10, pyclipper 1.4.0, shapely 2.2.0, pyarrow 26.0.1, modelscope, aistudio-sdk 외 73개 배포판 | 대부분 Apache-2.0 / MIT / BSD (`license_audit` 실측: 73개 중 플래그 2, unknown 0) | 공식 참조 실행, parity, DocLayNet parquet 추출 | COND (benchmark) | **플래그 2건: python-bidi 0.6.12 (LGPL, paddlex 전이 의존성), crc32c 2.9 (LGPLv2+, 전이 의존성).** 격리된 venv 안에서만 쓰고 product 패키지는 import하지 않는다(architecture test의 `benchmarks` 금지 규칙). 재배포하지 않는다 |
+
+### H.3 데이터셋 사용 기록
+
+| 데이터셋 | 사용분 | 라이선스·의무 | 용도 |
+|---|---|---|---|
+| KDoc-OCRBench-V2 @e94ba5be | PDF 48개 (카테고리별 12개, 결정적 선택. 37개는 "이용허락범위 제한없음", 11개는 공공누리 1유형), `text_present` 274건 | annotation CC BY 4.0 © ONTHEIT. 공공누리 1유형 문서는 출처를 표시해야 한다(`data/datasets/kdoc_ocrbench_v2/subset.json`의 attribution) | 평가 전용. 학습과 튜닝에 쓰지 않는다 |
+| DocLayNet v1.2 test shard 4 @0daf9310 | 영어 40페이지 (manuals 15, patents_euv_sensitivity 15, patents_ep 10) | CDLA-Permissive-1.0, © IBM | 평가 전용 |
+| smoke (docintel-synth/0.1) | 24문서 | 자체 생성, NanumGothic OFL | 기능 검증 |
+
+### H.4 참조한 알고리즘과 코드 (복사한 코드 없음)
+
+| 참조 | 출처 | 라이선스 | 사용 방식 |
+|---|---|---|---|
+| DBNet 후처리 사양 (임계값, fast score, unclip 거리, minAreaRect 재적합) | Liao et al. AAAI 2020. PaddleX `text_detection/processors.py` | 논문 / Apache-2.0 | 동작 사양을 읽고 재구현했다. 정수화는 의도적으로 재현하지 않았다(TEXT_DETECTION §6.1) |
+| 검출 입력 크기 규칙, 인식 리사이즈·패딩 (max width 3200) | PaddleX `DetResizeForTest`, `OCRReisizeNormImg` | Apache-2.0 | 사양을 재구현했다. 차이점은 TEXT_RECOGNITION §5에 적었다 |
+| CTC greedy와 confidence 정의 | Graves et al. 2006. PaddleX `CTCLabelDecode` | 논문 / Apache-2.0 | 재구현했다. parity 48/48 |
+| CTC prefix beam search | Hannun et al. 2014 (arXiv:1408.2873) | 논문 | 재구현 |
+| convex hull, 회전 캘리퍼스, Sutherland–Hodgman, DLT homography | Andrew 1979, Freeman & Shapira 1975, Sutherland & Hodgman 1974, Hartley & Zisserman | 교과서 알고리즘 | 직접 구현 |
+| 근사 부분문자열 매칭 | Sellers 1980, Myers 1999 (bit-parallel) | 논문 | 직접 구현. olmOCR-bench의 rapidfuzz `partial_ratio`와 정의가 다르다(BASELINE §2) |
+
+### H.5 공식 PaddleOCR GPU 참조 환경 `.venv-ref-gpu` (2026-11-30, 주인 승인 Item #11)
+
+| 항목 | 버전·출처 | 라이선스 | 범위 | 판정 |
+|---|---|---|---|---|
+| paddlepaddle-gpu | 3.3.1, cu126, cp312 win_amd64. 출처: `https://paddle-whl.bj.bcebos.com/stable/cu126/paddlepaddle-gpu/` (Paddle 공식 인덱스). 579,382,604 bytes, sha256 `ad733bfe59cf5978de2b338b6f29a7b3855bfb34d92b65fcb2d88c77aa312cbf` | Apache-2.0 | benchmark 전용 | COND (benchmark) |
+| paddleocr / paddlex | 3.7.0 / 3.7.2 (CPU 참조 환경과 같은 버전) | Apache-2.0 | 〃 | 〃 |
+| nvidia-cuda-runtime-cu12 12.6.77, nvidia-cudnn-cu12 9.5.1.17, nvidia-cublas-cu12 12.6.4.1, nvidia-cufft-cu12 11.3.0.4, nvidia-curand-cu12 10.3.7.77, nvidia-cusolver-cu12 11.7.1.2, nvidia-cusparse-cu12 12.5.4.2, nvidia-nvjitlink-cu12 12.9.86 (PyPI, paddlepaddle-gpu의 고정 의존성) | 메타데이터: "NVIDIA Proprietary Software" (CUDA/cuDNN EULA) | 〃. **재배포 안 함** | COND (benchmark). 제품에 포함하려면 NVIDIA SLA 재배포 조건을 검토해야 한다 (torch cu132와 같은 범주, §G.1) |
+
+- 시스템 CUDA Toolkit, cuDNN, 드라이버, 전역 환경 변수는 바꾸지 않았다. CUDA 런타임은 venv 안의 pip 패키지에서 로드된다.
+
+### H.6 RapidOCR 비교 환경 `.venv-rapid`와 조사 대상 (2026-11-30, Item #11)
+
+| 항목 | 버전 | 라이선스 | 범위 | 판정 |
+|---|---|---|---|---|
+| rapidocr | 3.10.0 (PyPI. 메타데이터에 라이선스 필드가 없다. GitHub `RapidAI/RapidOCR` LICENSE는 Apache-2.0) | Apache-2.0 | benchmark 전용, 같은 가중치 비교 | COND (benchmark) |
+| onnxruntime (CPU) | 1.32.0 | MIT | 〃 | ALLOW |
+| 기타 의존성 | pyclipper(MIT), shapely(BSD-3), omegaconf(BSD), opencv-python-headless(Apache-2.0), certifi(MPL-2.0), tqdm(MPL-2.0/MIT) 외 | 허용형 | 〃 | ALLOW / COND (MPL은 수정하지 않고 사용) |
+| RapidOCRLite @9c876900 (읽기 전용 clone, `data/third_party/research/`) | – | 코드 Apache-2.0. **lite 가중치(Indra OCR)는 수정 OpenRAIL-M: 사용 제한(매출·투자 2천만 달러 초과 기업 제한, 경쟁 금지)이 있다** | 조사만. 코드 복사 없음 | 가중치는 EXCL (제품 불가) |
+| Topdu/OpenOCR | – | Apache-2.0 (코드). 가중치와 데이터는 모델별로 따로 확인해야 한다 | 조사만 | 미사용 |
+| docling, docling-core, docling-graph, docling-pipelines | – | MIT (코드) | 조사만 (docling heron은 기존 M4 계획) | 미사용 |
+| PyMuPDF, pymupdf4llm | – | **AGPL-3.0** (GitHub API, 2026-11-30) | 조사만 | **EXCL (기존 제외 목록 유지)** |
+| microsoft/Recognizers-Text | – | MIT | 조사만 (DocSemantic 참고) | 미사용 |
+| ePapyrus TextSense | 상용 | 상용 | 공개 웹페이지 정보만 인용 | 해당 없음 |
+- 실측 경고: Paddle이 "compiled with CUDNN 9.9, runtime 9.5"라고 경고한다. 휠이 cuDNN 9.5.1.17로 고정되어 있어 그대로 두었다. 정확도 영향은 OCR_BASELINE_REPORT §3에서 CPU 결과와 비교해 확인했다.

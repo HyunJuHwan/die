@@ -255,3 +255,37 @@ adapters.ocr.ppocr_onnx (Python 참조 구현)                          ├─ d
 - Python 구현은 **참조 구현(oracle)**이다. C++ 구현은 parity 테스트(동일 입력 → 허용 오차 내 동일 출력)를 통과해야 채택한다.
 - C++ 코어는 Python 없이도 쓸 수 있는 라이브러리로 설계한다 (SDK·온프레미스용). Python 바인딩은 얇게 유지한다.
 - 런타임 정보(실제 선택된 EP, fallback 여부)는 C++에서도 `RuntimeInfo`와 같은 의미로 보고한다.
+
+## 8. 2026-11-30 갱신: DocOCR v0.1 (ADR-0012)
+
+`ocr-algorithms` 경계를 `src/document_intelligence/ocr/`로 만들었다.
+
+```
+pipeline/dococr.py  DocOCREngine ── license gate(AdapterRegistry) + SHA-256 검증 ── load
+   ├─ adapters/ocr/ppocr_onnx.py   PPOCRDetector / PPOCRRecognizer (ORT 세션, 텐서 분석, 디코더 판별)
+   │      └─ runtime/onnx_session.py (실제 EP 보고, strict CUDA, TF32 off, profiler)
+   ├─ ocr/preprocess.py   리사이즈(÷32), 정규화, ImageTransform(원본↔모델 좌표)
+   ├─ ocr/detection.py    DB 후처리 ── ocr/geometry.py (hull, min-area rect, unclip, IoU)
+   ├─ ocr/crop.py         DLT homography, 회전 보정, 역사상
+   ├─ ocr/ctc.py, charset.py   greedy / prefix beam / forward, 사전 검증
+   └─ ocr/postprocess.py  NFC, 중복 억제, 읽기 순서 → OCRLine → UDR(Region type UNKNOWN, TextSpan)
+adapters/ocr/tesseract_cli.py   Baseline B1 (CLI subprocess, TSV)
+evaluation/ocr_data.py · ocr_bench.py · metrics/ocr.py · ocr_parity.py · ocr_profile.py · ocr_report.py
+devtools/ocr_debug.py           디버그 이미지 01–08
+benchmarks/third_party/paddleocr_ref/   공식 PaddleOCR (.venv-ref 전용)
+```
+
+의존 규칙: `ocr/`는 `schemas` 외의 프로젝트 계층과 추론 런타임을 import하지 않는다(`test_ocr_algorithms_are_model_and_runtime_independent`).
+
+
+## 9. 장기 연구 모듈 배치 (계획만, 2026-11-30)
+
+ROADMAP의 장기 트랙을 모듈 경계(§7)에 어떻게 놓을지 정리했다. **아직 구현하지 않았다.**
+
+| 연구 트랙 | 위치 (예정) | 의존 | 비고 |
+|---|---|---|---|
+| DocOCR (Adaptive Crop/Resolution, Selective Retry, Script-aware) | `ocr/` 알고리즘 + `pipeline/dococr.py` 정책 | `ocr` ← `adapters/ocr` | 재시도 정책은 core verification의 retry 규칙(§3.4)과 연결한다 |
+| DocRuntime (parity, native) | `native/` (C++), `evaluation/ocr_parity.py` | ONNX Runtime | Python 구현을 oracle로 둔다(§7.1) |
+| DocSemantic (수·날짜 정규화, NER, 관계) | `core/semantic/` (순수 로직), 모델은 `adapters/` | `schemas` (UDR `SemanticField`, `Relationship`) | ML 런타임 import 금지 규칙 유지 |
+| DocVerifier (grounding, 일관성, 보정) | `core/verification/` 확장 | `schemas` | 기존 Correction/Candidate 규칙 유지 |
+| DocIndex (chunking, 검색 메타데이터) | `exporters/` 또는 별도 패키지 | `schemas` | 서비스·Web UI는 범위 밖이다 |

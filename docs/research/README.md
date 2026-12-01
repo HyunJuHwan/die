@@ -20,7 +20,11 @@
 |---|---|---|---|---|
 | R-001 | PDF 텍스트 레이어 신뢰성 판정과 Fast Path | Doc structure | 📝 작성 예정 (구현은 완료, ADR-0010) | `core/ingest/page_analyzer.py` |
 | R-002 | 평가 지표 구현: COCO mAP와 TEDS(Zhang–Shasha 트리 편집 거리) | Evaluation | 📝 작성 예정 (구현과 parity 검증은 완료) | `evaluation/metrics/` |
-| R-003 | DBNet 계열 검출의 후처리: 확률 맵 → 폴리곤, unclip | R-OCR | ⏭ M4 | `ocr/detection/` (예정) |
-| R-004 | CTC 디코딩: greedy, beam, 한국어 사전 구조 | R-OCR | ⏭ M4 | `ocr/recognition/` (예정) |
-| R-005 | PP-OCRv5 파이프라인 해부: 입력 정규화, 리사이즈, 배치 | R-OCR | ⏭ M4 | `adapters/ocr/` (예정) |
-| R-006 | ONNX Runtime 세션과 Execution Provider 선택·fallback 동작 | R-NAT | 📝 작성 예정 (실측 데이터 있음, ADR-0007) | `runtime/onnx_session.py` |
+| R-003 | [TEXT_DETECTION.md](TEXT_DETECTION.md): DB 검출 후처리 (확률 맵 → 폴리곤, unclip, 좌표 복원) | R-OCR | ✅ v0.1 | `ocr/detection.py`, `ocr/geometry.py` |
+| R-004 | [CTC_DECODING.md](CTC_DECODING.md): CTC greedy / prefix beam / forward, 한국어 사전 구조 | R-OCR | ✅ v0.1 | `ocr/ctc.py`, `ocr/charset.py` |
+| R-005 | [OCR_PIPELINE.md](OCR_PIPELINE.md), [TEXT_RECOGNITION.md](TEXT_RECOGNITION.md): 파이프라인 해부, crop, 인식 입력·배치 | R-OCR | ✅ v0.1 | `pipeline/dococr.py`, `ocr/crop.py`, `adapters/ocr/` |
+| R-006 | [ONNX_RUNTIME.md](ONNX_RUNTIME.md): 세션, EP 선택과 실제 배치, 단계별 프로파일링 | R-NAT | ✅ v0.1 측정 | `runtime/onnx_session.py`, `evaluation/ocr_profile.py` |
+| R-007 | [OCR_BASELINE_REPORT.md](OCR_BASELINE_REPORT.md): DocOCR vs 공식 PaddleOCR(CPU/GPU) vs RapidOCR vs Tesseract, Baseline 고정 | Evaluation | ✅ v0.1 | `evaluation/ocr_bench.py`, `ocr_parity.py` |
+| R-008 | [COMPETITIVE_RESEARCH.md](COMPETITIVE_RESEARCH.md): 경쟁·참고 프로젝트 조사, RapidOCRLite parity 연구, 비교 설계 | Research | ✅ v0.1 조사 | `benchmarks/third_party/` |
+
+DocOCR v0.1 문서(R-003~R-008)는 요구사항에서 정한 파일명(`OCR_PIPELINE.md` 등)을 쓴다. 내용은 TEMPLATE.md 구조를 따른다.

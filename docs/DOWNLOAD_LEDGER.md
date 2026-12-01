@@ -12,7 +12,24 @@
 | 2026-11-30 | Python 3.12 (uv-managed interpreter) | ~0.1 GB | uv cache | ML environment (the system Python is left untouched) |
 | 2026-11-30 | NanumGothic Regular + Bold + OFL.txt (pinned commit, SHA-256 verified) | 4.1 MB | `data/assets/fonts/` | Fonts for the synthetic test documents |
 | 2026-11-30 | Core env dev dependencies (pycocotools, apted, numpy, reportlab) | ~0.1 GB | `.venv/` | Metric parity tests, fixtures |
-| | **Total** | **≈ 3.8 GB** | | |
+| 2026-11-30 | PP-OCRv5 mobile det + korean rec + en rec ONNX/yml; tessdata_best kor+eng (SHA-256 in `configs/models.lock.json`) | 54 MB | `models/` | DocOCR v0.1, Tesseract B1 |
+| 2026-11-30 | `.venv-ref` (paddlepaddle 3.3.1 CPU, paddleocr 3.7.0, paddlex 3.7.2, pyarrow 외 73 배포판) | 0.72 GB | `.venv-ref/` | 공식 PaddleOCR CPU 참조, parity, DocLayNet parquet 추출 |
+| 2026-11-30 | PaddleX 공식 모델 (PP-OCRv5_mobile_det, korean/en_PP-OCRv5_mobile_rec, Paddle 형식) | 19 MB | `data/third_party/paddlex_cache/` | 공식 참조 실행 |
+| 2026-11-30 | DocLayNet v1.2 test shard 4 (parquet) | 266 MB | `data/datasets/doclaynet_v12_test/` | 영어 실문서 평가 40페이지 |
+| 2026-11-30 | KDoc-OCRBench-V2 메타데이터 + PDF 48개 | 17 MB | `data/datasets/kdoc_ocrbench_v2/` | 한국어 실문서 평가 |
+| 2026-11-30 | paddlepaddle-gpu 3.3.1 cu126 휠 (보관본) | ~~0.58 GB~~ → **2026-12-01 삭제** | ~~`data/third_party/wheels/`~~ | `.venv-ref-gpu` 설치 원본. 설치가 끝나 실행에 필요 없다(설치 메타데이터 `direct_url.json`만 경로를 기록함). 다시 받을 출처: `https://paddle-whl.bj.bcebos.com/stable/cu126/paddlepaddle-gpu/paddlepaddle_gpu-3.3.1-cp312-cp312-win_amd64.whl`, 579,382,604 bytes, sha256 `ad733bfe59cf5978de2b338b6f29a7b3855bfb34d92b65fcb2d88c77aa312cbf` |
+| 2026-11-30 | `.venv-ref-gpu` (paddlepaddle-gpu 3.3.1 + nvidia CUDA 12.6/cuDNN 9.5 pip 런타임 2.3 GB 포함) | **3.7 GB** | `.venv-ref-gpu/` | 공식 PaddleOCR GPU 참조 (주인 승인 Item #11) |
+| 2026-11-30 | `.venv-rapid` (rapidocr 3.10.0 + onnxruntime 1.32.0 CPU) | 0.28 GB | `.venv-rapid/` | RapidOCR 같은 조건 비교 (Item #11) |
+| 2026-11-30 | RapidOCRLite 저장소 shallow clone (읽기 전용) | < 0.05 GB | `data/third_party/research/` | 조사 |
+| | **Total** | **≈ 8.8 GB** (2026-12-01 휠 보관본 0.58 GB 삭제 후. 이전 9.4 GB) | | 승인 예산 10 GB. 남은 여유는 약 1.2 GB다. 그보다 큰 추가 설치(예: Paddle 다른 버전 약 0.7 GB와 RapidOCR GPU 약 2.3 GB를 함께)는 별도 승인이 필요하다 |
+
+### 2026-12-01 캐시 정리 (주인 승인 Item #11)
+
+| 항목 | 정리 전 | 정리 후 | 비고 |
+|---|---|---|---|
+| uv 캐시 (`%LOCALAPPDATA%\uv\cache`) | 8.29 GB (8,293,813,965 bytes) | 8.29 GB (8,293,792,146 bytes) | `uv cache prune`은 쓰이지 않는 항목 27개(21.3 KiB)만 지웠다. 나머지는 uv가 사용 중인 캐시로 판단했다. 더 줄이려면 `uv cache clean`이 필요하지만(캐시 전체 삭제, 다음 설치 때 다시 받음) 승인 범위 밖이라 실행하지 않았다. 이 캐시는 설치본과 중복되는 로컬 사본이므로 위 다운로드 합계에 따로 더하지 않는다 |
+| `data/third_party/wheels/` | paddlepaddle_gpu-3.3.1 cu126 휠 1개, 579,382,604 bytes | 삭제 (폴더 포함) | 출처 URL과 sha256은 위 표와 LICENSE_INVENTORY §H.5에 있다. 삭제 후에도 `.venv-ref-gpu`에서 `import paddle`이 정상이다(3.3.1, CUDA 빌드) |
+| 그 밖 (`models/`, `data/` 데이터셋, `evaluation/reports/raw/`, 가상환경) | – | 유지 | 지우지 않음 |
 
 ## Planned next (Milestone 4–5, within budget)
 

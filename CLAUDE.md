@@ -26,7 +26,7 @@ Priority order:
 
 There is no web UI or service work.
 
-Current phase: Phase 1. Milestones 1–3 done (checkpoint docs/CHECKPOINT_PHASE1_M3.md); next is Milestone 4 (OCR/layout adapters). Download budget and status: docs/DOWNLOAD_LEDGER.md.
+Current phase: Phase 1. Milestones 1–3 done (checkpoint docs/CHECKPOINT_PHASE1_M3.md). Milestone 4 in progress: DocOCR v0.1 (PP-OCRv5 ONNX OCR core) done and its baseline frozen (docs/CHECKPOINT_DOCOCR_V01.md, ADR-0012); layout adapters are next. Download budget and status: docs/DOWNLOAD_LEDGER.md.
 
 ## Commands
 
@@ -91,9 +91,9 @@ uv run python scripts/fetch_assets.py; uv run docintel dataset build-smoke
 - Docs are written in Korean, with technical terms in English. Code and comments are in English.
 - Git (docs/DEVELOPMENT.md §6): stage only the files you changed (never `git add -A`, `git add .` or `git commit -a`) and read `git diff --cached` before committing. Commit messages are Korean: `<영역> · <영역>: <무엇을 — 왜 · 세부>`. Commit or push only when the user asks.
 
-## Environment facts (measured 2026-11-27)
+## Environment facts (measured 2026-11-27, RAM/storage corrected 2026-11-30)
 
-- Windows 11, i7-14700F, 15.8 GB RAM, RTX 3050 8 GB. This is **not** the M5/48 GB machine the original spec assumed (ADR-0002).
+- Windows 11, i7-14700F (20 cores / 28 threads), 32 GB RAM (31.8 GB usable; the earlier 15.8 GB figure was wrong), RTX 3050 8 GB, 932 GB storage. This is **not** the M5/48 GB machine the original spec assumed (ADR-0002).
 - No vLLM on Windows. Do not plan on PaddlePaddle for Windows (v3.4.0 was its last Windows release). Use ONNX Runtime first.
 
 ## Subagents
