@@ -13,6 +13,7 @@
 version: 1
 updated: "2026-12-01"
 change_log:
+  - "2026-12-01 Stage B 착수 전(결과를 보기 전) preregistration_v2 추가: EXP-003·004·009·002의 측정 위치·후보 선택 규칙·확인 세트·상태 판정 규칙을 구체화. EXP-004·010에 주인 결정(docs/plans/DocOCR v0.2 주인 결정 2026-12-01.md: KDoc 보정 학습 금지, 공백 보정값은 DocLayNet·smoke Tuning에서만, KDoc은 고정값 평가만, 한국어 실문서 개선이 확인되지 않으면 기본값 불가) 반영. v1 필드는 이력으로 그대로 둔다. 이 시점까지 Stage B 측정 결과는 하나도 없다(Stage A legacy 분석 결과만 봤다)"
   - "2026-12-01 Stage A 오류 분석(docs/research/OCR_ERROR_ANALYSIS.md §8) 반영: D13 순서 유지, EXP-002에 누락 사례 사람 검토 단계, EXP-010에 H10-3 추가, regression threshold 확정"
 common:
   baseline_commit: "Frozen Baseline (docs/research/OCR_FROZEN_BASELINE_V01.md에 해시 기록)"
@@ -26,6 +27,10 @@ common:
     accuracy: "비열등 마진 δ — KDoc strict presence -2.0pt, DocLayNet aligned CER +0.3pt(절대), smoke aligned CER +0.5pt(합성, 참고). paired 그룹 bootstrap 95% CI의 불리한 쪽 끝이 δ 안이면 비열등. 추론이 결정적이라 run 간 정확도 변동 0; δ ≈ 0.6 × legacy MDE"
     latency: "P50 회귀 — CUDA +7%, CPU(기본 스레드) +15%, CPU-t8은 2회 독립 run 필수 후 +30% (Stage A run 간 변동의 약 2배)"
     memory: "run 최대 Peak VRAM Δ / Peak RSS +10%, 데이터셋 실행 순서 동일"
+
+future_work:
+  - "KDoc 활용 확대(보정 학습·calibration 등)는 주인 결정 2026-12-01로 이번 Milestone에서 하지 않는다 — 향후 연구 과제"
+  - "영어 실문서 평가셋(특히 Final Blind) 보강 — 향후 연구 과제(추가 다운로드는 별도 승인)"
 
 experiments:
   - id: EXP-003
@@ -52,6 +57,43 @@ experiments:
     adoption_decision: pending
     reproduction_command: "docintel ocr receval --profile dev --jitter 2 (A-4) / docintel ocr bench --profile dev --systems dococr-cuda@EXP-003/<config>"
     heldout_openings: []
+    preregistration_v2:
+      registered: "2026-12-01, before any Stage B measurement"
+      diagnostics_parity: >-
+        A: legacy parity pages (3 per dataset, 9 pages). For the same official box: official crop
+        (PaddleX CropByPolys: int32 cast + minAreaRect refit + getPerspectiveTransform) vs DocOCR
+        crop_quad of the same box (crop implementation effect), DocOCR crop of DocOCR's own float box
+        (box coordinate effect); recognised with the same ORT model, batch 1. Golden artifacts (det input,
+        prob map, boxes, crops, rec input, rec probs, texts) saved with SHA-256 manifest. Not an adoption
+        item; parity mode is implemented only if the official crop can be reproduced bit-exactly and is
+        needed.
+      policies: >-
+        B rounding {none(default), round, floor, ceil, outward, official}; C fixed pad {1,2,4,8} px both
+        axes; D relative pad k*h, k in {0.05,0.10,0.15,0.20} both axes; G asymmetric: vertical-only and
+        horizontal-only (k=0.10 and 2 px); F warp interp {cubic(default), linear} x rec resize {linear
+        (default), area, cubic}. Output polygons never change (crop region only).
+      explore: >-
+        dev GT-crop (smoke seed-0 exact quads + DocLayNet v0.2 tuning auto rects), jitter 1 px (10
+        variants), rec batch 1: instability rate and GT-crop CER per policy; dev E2E on CUDA (KDoc tuning
+        strict presence, DocLayNet tuning aligned CER, smoke aligned CER).
+      candidate_rule: >-
+        On dev: relative instability reduction >= 30% vs default AND dev E2E point estimates within the
+        non-inferiority margins (KDoc strict >= -2.0pt, DocLayNet CER <= +0.3pt). Among those, at most 2
+        candidates with the largest instability reduction go further.
+      confirmation_primary: >-
+        Instability on legacy GT-crop not used for selection (DocLayNet legacy 40 pages / 11 groups and
+        smoke seed-1 12 pages), paired document-group bootstrap of the per-line unstable indicator: relative
+        reduction >= 30% with the paired CI upper bound of the difference < 0.
+      validation_accuracy: >-
+        validation profile (purpose logged): KDoc strict presence paired CI lower bound > -2.0pt
+        (non-inferior); DocLayNet v0.2 validation has 2 groups -> point estimate only (insufficient
+        groups); English non-inferiority additionally judged on legacy DocLayNet (11 groups, labelled
+        non-blind): aligned CER CI upper <= +0.3pt.
+      status_rule: >-
+        Adopted (default) = confirmation_primary met AND validation_accuracy met. Optional = instability
+        reduced but an accuracy margin only met as point estimate or English part insufficient.
+        Rejected = confirmation not met or accuracy CI beyond a margin. Inconclusive = insufficient groups
+        for the deciding metric. Parity diagnostics are reported, not adopted.
   - id: EXP-004
     dir: EXP-004-ctc-decoding-whitespace
     title: Recognition Decoding & Whitespace
@@ -76,6 +118,33 @@ experiments:
     adoption_decision: pending
     reproduction_command: "docintel ocr bench --profile dev --systems dococr-cuda@EXP-004/<config>"
     heldout_openings: []
+    preregistration_v2:
+      registered: "2026-12-01, before any Stage B measurement; includes the owner decision of 2026-12-01"
+      owner_decision: "docs/plans/DocOCR v0.2 주인 결정 2026-12-01.md"
+      rec_output: "per-frame softmax probabilities (verified at load); biases are applied as log-probability offsets and each frame is renormalised"
+      components: >-
+        (a) prefix beam width {4, 8}; (b) selective beam: beam only for lines whose greedy decoding has a
+        minimum character probability < tau or a frame where the best non-blank and the space class are
+        within margin m (near-tie), tau in {0.5, 0.7, 0.9}, m in {0.1, 0.2}; (c) space bias: log-prob
+        offset beta on the space class, script-conditional: beta_ko for lines whose greedy text contains
+        Hangul, beta_lat otherwise; grid {-1.0,-0.5,-0.25,0,+0.25,+0.5,+1.0,+1.5,+2.0}; (d) combinations
+        of the selected (b) and (c).
+      data_rules: >-
+        beta_ko is chosen ONLY on smoke tuning (seed-0 ko + mixed lines, GT-crop, synthetic); beta_lat
+        ONLY on DocLayNet v0.2 tuning + smoke seed-0 en (GT-crop). Criterion: whitespace F1 (position
+        based), ties -> smaller |beta|. KDoc is never used to choose or change beta (owner decision 1); the
+        chosen values are frozen and then only evaluated on KDoc. tau/m are decoding-cost parameters (not a
+        calibration) and are chosen on dev (incl. KDoc tuning, approved tuning use) as the cheapest setting
+        that keeps >= 80% of the full-beam dev KDoc strict gain.
+      primary_metric_validation: "KDoc strict presence on the validation profile (43 groups), values frozen"
+      reporting_by_language: "Korean synthetic (smoke ko/mixed), Korean real (KDoc), English (DocLayNet), mixed (smoke mixed); plus numeric / amount presence and FCR (greedy-correct lines changed to wrong) on GT-line sets"
+      status_rule: >-
+        Adopted (default) only if KDoc validation strict presence paired CI lower bound > 0 AND legacy
+        DocLayNet aligned CER CI upper <= +0.3pt AND extra decode cost <= 0.1 s/page (CUDA). For the space
+        bias in particular: no confirmed improvement on KDoc (CI lower <= 0) -> never default: Optional if
+        not worse (CI lower > -2.0pt), Rejected if worse beyond the margin. Items whose deciding data are
+        insufficient (e.g. English validation, 2 groups) -> Inconclusive.
+      text_provenance: "raw greedy text, final decoded text and evaluation-normalised text are kept separately (pipeline field text_greedy)"
   - id: EXP-009
     dir: EXP-009-adaptive-resolution
     title: Adaptive Resolution
@@ -99,6 +168,21 @@ experiments:
     adoption_decision: pending
     reproduction_command: pending
     heldout_openings: []
+    preregistration_v2:
+      registered: "2026-12-01, before any Stage B measurement"
+      candidates: >-
+        fixed max side {960, 1280, 1600}; two-pass page-level adaptive: first pass max960, re-detect the
+        whole page at the default (min:64) when the first pass finds small text (median box height in
+        original pixels < h_small, h_small in {20, 28} px at 200 DPI) or too few boxes; region-level
+        re-detection is implemented only if the page-level rule leaves a clear gap.
+      explore: "dev profile on CPU (default threads), repeat 1, Pareto of KDoc tuning strict presence / DocLayNet CER vs CPU P50"
+      candidate_rule: "at most 2 candidates: dev CPU P50 <= -30% vs default with dev accuracy within the non-inferiority margins"
+      validation: "validation profile, CPU, repeat 3, same session as the default: CPU P50 relative change and KDoc strict paired CI"
+      status_rule: >-
+        Adopted (default) = CPU P50 <= -30% AND KDoc strict CI lower > -2.0pt AND legacy DocLayNet CER CI
+        upper <= +0.3pt; or accuracy CI lower > 0 with latency not worse than +15%. Optional = faster but
+        only point-estimate non-inferior. Rejected / Inconclusive as in common rules. Rotated pages and
+        small-text misses are reported separately (approval §7).
   - id: EXP-002
     dir: EXP-002-detection-optimization
     title: Text Detection Optimization (축소)
@@ -119,6 +203,17 @@ experiments:
     adoption_decision: pending
     reproduction_command: pending
     heldout_openings: []
+    preregistration_v2:
+      registered: "2026-12-01, before any Stage B measurement"
+      step1_review: >-
+        Sample review of the automatic error classes before tuning: 40 DocLayNet missed-detection lines
+        (legacy, stratified by box height) classified from text and geometry (GT artefact: dotted leader /
+        merged cells / split line / non-text; real miss); KDoc 7 'missing' tests classified from geometry
+        and distances only (no KDoc text in the repo). This is an AI-assisted review, not a human review;
+        a local review sheet (git-ignored) is produced for the owner.
+      grid: "thresh {0.2,0.3,0.4} x box_thresh {0.5,0.6,0.7} x unclip_ratio {1.3,1.5,1.8} on dev (CUDA)"
+      candidate_rule: "best dev KDoc tuning strict presence; ties -> DocLayNet tuning aligned CER; exactly 1 candidate to validation"
+      status_rule: "Adopted only if KDoc validation strict presence paired CI lower > 0 and legacy DocLayNet CER non-inferior; otherwise Rejected (no effect) or Inconclusive"
   - id: EXP-007
     dir: EXP-007-onnx-runtime
     title: ONNX Runtime Optimization
@@ -212,7 +307,7 @@ experiments:
     status: planned
     hypothesis: "H10-1 줄 confidence(mean/min/geo-mean char prob)는 정답 확률과 어긋나 있다(ECE > 0.05 예상); temperature/isotonic으로 ECE 절반 이하. H10-2 min char prob 또는 CTC sequence log-prob의 AUROC가 mean보다 높다. H10-3(Stage A 추가): crop 변형 간 텍스트 불일치가 오류 신호다(GT-crop에서 틀린 줄의 68–91%가 ±2 px에서 불안정, 맞는 줄은 9–27%)"
     references: [TEXT_RECOGNITION.md, "Guo et al. 2017 (temperature scaling)"]
-    data: {fit: "calibration 역할 — KDoc calibration은 D1 미확인이라 보류. 영어 실문서 calibration 문서 없음 → smoke 추가 seed(합성) + 승인 후 KDoc", test: validation}
+    data: {fit: "calibration 역할 — 주인 결정(2026-12-01): KDoc을 confidence calibration fitting에 쓰지 않는다. 영어 실문서 calibration 문서 없음 → smoke 추가 seed(합성)·DocLayNet Tuning만, KDoc은 고정된 calibrator의 평가에만", test: validation}
     primary_metric: "ECE (줄 단위, GT-crop 레이블)"
     secondary_metrics: [Brier, reliability diagram, risk-coverage, AUROC]
     acceptance: "validation에서 ECE·Brier 개선(CI), calibration ≠ test 분리"
