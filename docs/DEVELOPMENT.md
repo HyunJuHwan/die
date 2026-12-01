@@ -83,4 +83,6 @@ uv run python scripts/check_wheel.py
   - 영역: `core` · `schemas` · `ocr`(모델 독립 OCR 알고리즘, ADR-0012) · `adapters` · `runtime` · `pipeline` · `eval` · `cli` · `scripts` · `configs` · `tests` · `docs` · `repo`(`.gitignore`, `.gitattributes`, `.editorconfig`, `pyproject.toml` 같은 저장소 설정)
   - 예: `adapters · docs: PP-OCRv5 검출 후처리를 직접 구현한다 — R-OCR-1, DB 확률 맵 → 폴리곤 · unclip`
   - 큰 기존 파일을 바꾸면 이유를 메시지 본문에 적는다 (CLAUDE.md Conventions).
+  - 커밋 메시지에 `Co-Authored-By:` 줄을 넣지 않는다(AI 에이전트가 만든 커밋도 마찬가지다).
+- **작성자 신원**: 모든 커밋의 author와 committer는 `HyunJuHwan <120611756+HyunJuHwan@users.noreply.github.com>`(GitHub noreply)이다. 저장소 로컬 git 설정(`user.name`, `user.email`)에 지정되어 있다. 회사 메일 등 개인 메일은 쓰지 않는다(2026-12-01, 기존 히스토리도 이 신원으로 재작성함).
 - **AI 에이전트**: 커밋과 push는 사람이 요청할 때만 한다.

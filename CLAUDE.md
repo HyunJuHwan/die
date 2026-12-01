@@ -89,7 +89,7 @@ uv run python scripts/fetch_assets.py; uv run docintel dataset build-smoke
 - Every adapter has a `ModelCard`. Register adapters through `AdapterRegistry` with the right profile.
 - Record significant decisions as ADRs in `docs/adr/NNNN-title.md`. If you change a large existing file, record why in the PR or commit message.
 - Docs are written in Korean, with technical terms in English. Code and comments are in English.
-- Git (docs/DEVELOPMENT.md §6): stage only the files you changed (never `git add -A`, `git add .` or `git commit -a`) and read `git diff --cached` before committing. Commit messages are Korean: `<영역> · <영역>: <무엇을 — 왜 · 세부>`. Commit or push only when the user asks.
+- Git (docs/DEVELOPMENT.md §6): stage only the files you changed (never `git add -A`, `git add .` or `git commit -a`) and read `git diff --cached` before committing. Commit messages are Korean: `<영역> · <영역>: <무엇을 — 왜 · 세부>`. Do not add `Co-Authored-By:` lines to commit messages. The author and committer is always `HyunJuHwan <120611756+HyunJuHwan@users.noreply.github.com>` (set in the repo-local git config); never a work or personal email. Commit or push only when the user asks.
 
 ## Environment facts (measured 2026-11-27, RAM/storage corrected 2026-11-30)
 
