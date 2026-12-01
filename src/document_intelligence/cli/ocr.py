@@ -117,8 +117,49 @@ def _cmd_bench(args: argparse.Namespace) -> int:
 
     out = run_ocr_benchmark(args.datasets.split(","), args.systems.split(","),
                             repeat=args.repeat, limit=args.limit,
-                            log=lambda m: print(m, file=sys.stderr))
+                            log=lambda m: print(m, file=sys.stderr), profile=args.profile,
+                            protocol=args.protocol, use_cache=args.cache,
+                            resume=Path(args.resume) if args.resume else None,
+                            purpose=args.purpose, unseal_blind=args.unseal_blind,
+                            lock=not args.no_lock)
     print(out)
+    return 0
+
+
+def _cmd_profiles(args: argparse.Namespace) -> int:
+    from document_intelligence.evaluation import ocr_profiles as op
+
+    if args.action == "build":
+        print(json.dumps(op.write_all(), indent=1))
+        return 0
+    bad = 0
+    for name in args.names.split(","):
+        try:
+            data = op.load_profile(name)
+            print(json.dumps({"profile": name, "ok": True,
+                              "pages": sum(len(v) for v in data.values())}))
+        except (op.ProfileIntegrityError, FileNotFoundError) as e:
+            bad += 1
+            print(json.dumps({"profile": name, "ok": False, "error": str(e)}))
+    sp = json.loads(op.SPLITS_FILE.read_text(encoding="utf-8"))
+    rep = op.leakage_report(sp["entries"])
+    print(json.dumps({"leakage_violations": rep["violations"]}))
+    return 1 if bad or rep["violations"] else 0
+
+
+def _cmd_compare(args: argparse.Namespace) -> int:
+    from document_intelligence.evaluation.ocr_compare import compare
+
+    for m in args.metric.split(","):
+        print(json.dumps(compare(args.a, args.b, args.dataset, m, args.profile,
+                                 n_boot=args.n_boot, seed=args.seed), ensure_ascii=False))
+    return 0
+
+
+def _cmd_lock(args: argparse.Namespace) -> int:
+    from document_intelligence.evaluation.measure_lock import status
+
+    print(json.dumps(status(), ensure_ascii=False))
     return 0
 
 
@@ -134,10 +175,16 @@ def _cmd_report(args: argparse.Namespace) -> int:
 
 
 def _cmd_rescore(args: argparse.Namespace) -> int:
-    from document_intelligence.evaluation.ocr_bench import rescore_run
+    from document_intelligence.evaluation.ocr_bench import rescore_protocol, rescore_run
 
     for d in args.run_dir:
-        print(json.dumps({"run": Path(d).name, **rescore_run(Path(d), args.reason)}))
+        if args.protocol:  # additive: original files are not modified
+            print(json.dumps({"run": Path(d).name, "protocol": args.protocol,
+                              **rescore_protocol(Path(d), args.protocol)}))
+        elif args.reason:
+            print(json.dumps({"run": Path(d).name, **rescore_run(Path(d), args.reason)}))
+        else:
+            raise SystemExit("--reason or --protocol is required")
     return 0
 
 
@@ -207,7 +254,34 @@ def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     be.add_argument("--systems", default="dococr-cpu,dococr-cuda")
     be.add_argument("--repeat", type=int, default=3)
     be.add_argument("--limit", type=int)
+    be.add_argument("--profile", help="fixed page list (evaluation/profiles/<name>.json)")
+    be.add_argument("--protocol", choices=["v0.1", "v0.2"], default="v0.2")
+    be.add_argument("--cache", action="store_true",
+                    help="serve DocOCR pages from the prediction cache (accuracy only)")
+    be.add_argument("--resume", help="continue an interrupted run directory")
+    be.add_argument("--purpose", help="required for validation/blind (logged)")
+    be.add_argument("--unseal-blind", help="reason; only after all defaults are frozen")
+    be.add_argument("--no-lock", action="store_true", help="do not take the measurement lock")
     be.set_defaults(func=_cmd_bench)
+
+    pr = osub.add_parser("profiles", help="evaluation profiles and data roles (v0.2)")
+    pr.add_argument("action", choices=["build", "check"])
+    pr.add_argument("--names", default="legacy_full,dev,smoke,tuning,calibration,validation,"
+                                       "blind")
+    pr.set_defaults(func=_cmd_profiles)
+
+    cp = osub.add_parser("compare", help="paired document-group bootstrap of two systems")
+    cp.add_argument("--a", required=True, help="<run dir>:<system> (baseline)")
+    cp.add_argument("--b", required=True, help="<run dir>:<system> (candidate)")
+    cp.add_argument("--dataset", required=True)
+    cp.add_argument("--metric", required=True, help="comma list, see ocr_compare.METRICS")
+    cp.add_argument("--profile", default="legacy_full", help="source of document groups")
+    cp.add_argument("--n-boot", type=int, default=10_000)
+    cp.add_argument("--seed", type=int, default=20261201)
+    cp.set_defaults(func=_cmd_compare)
+
+    lk = osub.add_parser("lock-status", help="measurement lock state")
+    lk.set_defaults(func=_cmd_lock)
 
     rp = osub.add_parser("report", help="markdown report for an `ocr bench` run")
     rp.add_argument("run_dir", nargs="+")
@@ -216,7 +290,10 @@ def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
 
     rs = osub.add_parser("rescore", help="recompute metrics of finished runs (no inference)")
     rs.add_argument("run_dir", nargs="+")
-    rs.add_argument("--reason", required=True)
+    rs.add_argument("--reason", help="required when correcting a metric (in-place rescore)")
+    rs.add_argument("--protocol", choices=["v0.1", "v0.2"],
+                    help="score under this protocol into pages/summary.<protocol>.* "
+                         "(originals untouched)")
     rs.set_defaults(func=_cmd_rescore)
 
     pf = osub.add_parser("profile", help="stage / runtime profiling experiments")

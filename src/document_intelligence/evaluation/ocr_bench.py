@@ -87,6 +87,7 @@ class DocOCRSystem:
         from document_intelligence.pipeline.dococr import REC_MODELS, DocOCRConfig, DocOCREngine
 
         self.name = name
+        self.config_file: str | None = None
         self.languages = frozenset({"ko", "en", "mixed"} if rec == "ko" else {"en"})
         self.engine = DocOCREngine(DocOCRConfig(device=device,  # type: ignore[arg-type]
                                                 rec_model_id=REC_MODELS[rec], **cfg))
@@ -95,9 +96,14 @@ class DocOCRSystem:
         return sum(self.engine.load().values())
 
     def describe(self) -> dict[str, Any]:
-        return {"system": "DocOCR", **self.engine.describe()}
+        d = {"system": "DocOCR", **self.engine.describe()}
+        if self.config_file:
+            d["config_file"] = self.config_file
+        return d
 
-    def run_pages(self, samples: list[OCRSample], repeat: int) -> dict[str, PageRun]:
+    def run_pages(self, samples: list[OCRSample], repeat: int,
+                  on_page: Callable[[OCRSample, PageRun], None] | None = None
+                  ) -> dict[str, PageRun]:
         out: dict[str, PageRun] = {}
         if samples:
             self.engine.ocr_image(_load_rgb(samples[0]))  # warm-up (CUDA kernels, arenas)
@@ -116,6 +122,8 @@ class DocOCRSystem:
             out[s.id] = PageRun(
                 lines=[PredLineBox(ln.quad.tolist(), ln.text, ln.rec_score) for ln in res.lines],
                 latency_ms=lat, stages_ms={k: statistics.median(v) for k, v in stages.items()})
+            if on_page is not None:
+                on_page(s, out[s.id])
         return out
 
 
@@ -298,6 +306,37 @@ SYSTEMS: dict[str, Callable[[], OCRSystem]] = {
 }
 
 
+EXPERIMENTS_DIR = REPO_ROOT / "experiments"
+
+
+def resolve_system(name: str) -> OCRSystem:
+    """``SYSTEMS`` entry, or ``dococr-<cpu|cuda>@<EXP-id>/<config>``: a DocOCR system whose
+    ``DocOCRConfig`` overrides come from ``experiments/<EXP-id>*/configs/<config>.json`` (the
+    experiment registry, A-6), so experiments never need a code change in ``SYSTEMS``."""
+    if name in SYSTEMS:
+        return SYSTEMS[name]()
+    base, sep, ref = name.partition("@")
+    if not sep or base not in ("dococr-cpu", "dococr-cuda") or "/" not in ref:
+        raise KeyError(f"unknown system {name!r}")
+    exp, cfg_name = ref.split("/", 1)
+    dirs = sorted(p for p in EXPERIMENTS_DIR.glob(f"{exp}-*") if p.is_dir())
+    if len(dirs) != 1:
+        raise KeyError(f"experiment {exp!r} not found (or ambiguous) under experiments/")
+    cfg_path = dirs[0] / "configs" / f"{cfg_name}.json"
+    cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+    rec = cfg.pop("rec", "ko")
+    cfg.pop("_comment", None)
+    sysobj = DocOCRSystem(name, "cuda" if base.endswith("cuda") else "cpu", rec=rec, **cfg)
+    sysobj.config_file = cfg_path.relative_to(REPO_ROOT).as_posix()
+    return sysobj
+
+
+def system_languages(name: str) -> frozenset[str]:
+    if name in SYSTEMS or "@" not in name:
+        return SYSTEMS[name]().languages
+    return resolve_system(name).languages
+
+
 # ----------------------------------------------------------------------------- scoring
 
 
@@ -311,7 +350,10 @@ def _pct(xs: list[float], q: float) -> float | None:
     return s[lo] + (s[hi] - s[lo]) * (k - lo)
 
 
-def score_sample(s: OCRSample, run: PageRun) -> dict[str, Any]:
+def score_sample(s: OCRSample, run: PageRun, protocol: str = "v0.1") -> dict[str, Any]:
+    """Metrics of one page. ``protocol="v0.1"`` reproduces the v0.1 numbers exactly;
+    ``"v0.2"`` returns the same v0.1 keys plus an ``ext`` block (metrics.ocr_ext), so old and
+    new protocols can be computed from the same saved predictions."""
     out: dict[str, Any] = {}
     hyp = "\n".join(ln.text for ln in run.lines)
     if s.gt_lines is not None:
@@ -334,6 +376,26 @@ def score_sample(s: OCRSample, run: PageRun) -> dict[str, Any]:
         out["presence"] = {"passed": sum(ok for ok, _ in res), "total": len(res),
                            "passed_no_ws": sum(ok for ok, _ in res_nows),
                            "distances": [d for _, d in res]}
+    if protocol == "v0.2":
+        from document_intelligence.evaluation.metrics.ocr_ext import (
+            PROTOCOL_VERSION,
+            line_ext_counts,
+            presence_ext,
+        )
+
+        ext: dict[str, Any] = {"protocol": PROTOCOL_VERSION}
+        if s.gt_lines is not None:
+            ext["lines"] = line_ext_counts(
+                [GTLineBox(g["quad"], g["text"], g.get("axis_aligned", True),
+                           g.get("ignore", False)) for g in s.gt_lines], run.lines)
+        if s.presence is not None:
+            ext["presence"] = presence_ext(s.presence, hyp)
+            # per-test outcome (strict, no-ws) in test order: needed for paired statistics
+            ext["presence"]["tests"] = [[int(a[0]), int(b[0])] for a, b in zip(
+                res, res_nows, strict=True)]
+        out["ext"] = ext
+    elif protocol != "v0.1":
+        raise ValueError(f"unknown evaluation protocol {protocol}")
     return out
 
 
@@ -354,10 +416,32 @@ def summarize_group(rows: list[dict[str, Any]]) -> dict[str, Any]:
         res["presence_pass_rate_no_ws"] = (sum(x.get("passed_no_ws", 0) for x in pr) / tot
                                            if tot else None)
         res["presence_tests"] = tot
-    lat = [min(r["latency_ms"]) for r in rows if r["latency_ms"]]
-    all_lat = [x for r in rows for x in r["latency_ms"]]
+    ext_lines = [r["metrics"]["ext"]["lines"] for r in rows
+                 if "lines" in r["metrics"].get("ext", {})]
+    if ext_lines:
+        from document_intelligence.evaluation.metrics.ocr_ext import aggregate_ext
+
+        e = aggregate_ext(ext_lines)
+        n_gt = sum(x.n_gt for x in line_scores)
+        e2e = sum(x.e2e_tp for x in line_scores)
+        det = sum(x.det_tp for x in line_scores)
+        e["line_exact_match"] = e2e / n_gt if n_gt else None
+        e["line_exact_match_given_detected"] = e2e / det if det else None
+        res["ext"] = e
+    ext_pr = [r["metrics"]["ext"]["presence"] for r in rows
+              if "presence" in r["metrics"].get("ext", {})]
+    if ext_pr:
+        nt = sum(x["numeric_total"] for x in ext_pr)
+        res.setdefault("ext", {})["presence_numeric"] = {
+            "tests": nt,
+            "pass_rate": sum(x["numeric_passed"] for x in ext_pr) / nt if nt else None,
+            "pass_rate_no_ws": sum(x["numeric_passed_no_ws"] for x in ext_pr) / nt if nt
+            else None}
+    lat = [min(r["latency_ms"]) for r in rows if r["latency_ms"] and not r.get("cached")]
+    timed = [r for r in rows if not r.get("cached")]
+    all_lat = [x for r in timed for x in r["latency_ms"]]
     stages: dict[str, list[float]] = defaultdict(list)
-    for r in rows:
+    for r in timed:
         for k, v in r["stages_ms"].items():
             stages[k].append(v)
     res["latency_ms"] = {"p50": _pct(all_lat, 0.5), "p95": _pct(all_lat, 0.95),
@@ -365,7 +449,9 @@ def summarize_group(rows: list[dict[str, Any]]) -> dict[str, Any]:
                          "best_of_repeats_p50": _pct(lat, 0.5), "n": len(all_lat)}
     res["stages_ms"] = {k: {"p50": _pct(v, 0.5), "p95": _pct(v, 0.95),
                             "mean": statistics.fmean(v)} for k, v in sorted(stages.items())}
-    med = [statistics.median(r["latency_ms"]) for r in rows if r["latency_ms"]]
+    res["latency_rows"] = {"timed": len(timed), "cached_excluded": len(rows) - len(timed),
+                           "segments": sorted({int(r.get("segment", 0)) for r in timed})}
+    med = [statistics.median(r["latency_ms"]) for r in timed if r["latency_ms"]]
     res["throughput_pages_per_s"] = len(med) / (sum(med) / 1e3) if med else None
     return res
 
@@ -405,77 +491,269 @@ def _resources(mon: ResourceMonitor) -> dict[str, Any]:
                               if rep.vram_method else None)}
 
 
+def _engine_code() -> dict[str, Any]:
+    import hashlib
+
+    from document_intelligence.evaluation.baseline_meta import ENGINE_PATHS, _run
+
+    diff = _run("git", "diff", "HEAD", "--", *ENGINE_PATHS) or ""
+    return {"engine_commit": _run("git", "log", "-1", "--format=%H", "--", *ENGINE_PATHS),
+            "engine_diff_sha256": hashlib.sha256(diff.encode()).hexdigest() if diff else None}
+
+
+def _env_fingerprint(meta: dict[str, Any]) -> str:
+    import hashlib
+
+    bm = meta.get("baseline_meta", {})
+    env = {"hardware": bm.get("hardware"), "git": (bm.get("git") or {}).get("harness_commit"),
+           "packages": (meta.get("environment") or {}).get("packages")}
+    return hashlib.sha256(json.dumps(env, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def _write_json(p: Path, obj: Any) -> None:
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps(obj, indent=2, ensure_ascii=False, default=str),
+                   encoding="utf-8")
+    tmp.replace(p)
+
+
 def run_ocr_benchmark(datasets: list[str], systems: list[str], *, repeat: int = 3,
                       limit: int | None = None, out_root: Path | None = None,
-                      log: Callable[[str], None] = print) -> Path:
-    from document_intelligence.evaluation.benchmark import environment_metadata
+                      log: Callable[[str], None] = print, profile: str | None = None,
+                      protocol: str = "v0.2", use_cache: bool = False,
+                      resume: Path | None = None, purpose: str | None = None,
+                      unseal_blind: str | None = None, lock: bool = True) -> Path:
+    """Run systems × datasets (or a fixed profile), score, summarise.
 
-    run_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:6]
-    out = (out_root or REPO_ROOT / "evaluation" / "reports" / "raw") / f"ocr-{run_id}"
-    out.mkdir(parents=True, exist_ok=True)
-    meta: dict[str, Any] = {"run_id": run_id, "kind": "ocr", "repeat": repeat,
-                            "datasets": {}, "systems": {}, "environment": environment_metadata(),
-                            "started_at": datetime.now(UTC).isoformat()}
-    data = {d: load_samples(d)[:limit] if limit else load_samples(d) for d in datasets}
-    for d, ss in data.items():
-        meta["datasets"][d] = {"pages": len(ss), "synthetic": any(s.synthetic for s in ss),
-                               "languages": sorted({s.language for s in ss}),
-                               "dpi": sorted({s.dpi for s in ss})}
-    summary: dict[str, Any] = {"run_id": run_id, "results": {}}
-    with (out / "pages.jsonl").open("w", encoding="utf-8") as fh:
-        for sname in systems:
-            # VRAM baseline = device usage before this system constructs/loads anything.
-            # In-process systems (DocOCR) load before the per-dataset window, subprocess
-            # systems (official PaddleOCR, RapidOCR) load inside it; measuring both from this
-            # pre-load value makes their peaks comparable (both include model load).
-            vram_pre = _resources_mod._nvml_used()  # same probe as ResourceMonitor
-            system = SYSTEMS[sname]()
-            try:
-                with ResourceMonitor(children=True, vram_baseline_bytes=vram_pre) as lmon:
-                    load_ms = system.load()
-            except Exception as e:  # recorded, the run continues with other systems
-                meta["systems"][sname] = {"error": f"{type(e).__name__}: {e}"}
-                log(f"[{sname}] unavailable: {e}")
-                continue
-            sys_meta: dict[str, Any] = {"load_ms": load_ms, "resources": {},
-                                        "load_resources": _resources(lmon)}
-            for dname, samples in data.items():
-                todo = [s for s in samples if s.language in system.languages]
-                if not todo:
-                    continue
-                log(f"[{sname}] {dname}: {len(todo)} pages")
-                runs: dict[str, PageRun] = {}
-                mon = ResourceMonitor(children=True, vram_baseline_bytes=vram_pre)
-                try:
-                    with mon:
-                        runs = system.run_pages(todo, repeat)
-                except Exception as e:  # one failing system/dataset must not stop the run
-                    sys_meta.setdefault("errors", {})[dname] = f"{type(e).__name__}: {e}"
-                    log(f"[{sname}] {dname} failed: {type(e).__name__}: {e}")
-                sys_meta["resources"][dname] = _resources(mon)
-                rows = []
-                for s in todo:
-                    run = runs.get(s.id)
-                    if run is None:
-                        continue
-                    row = {"system": sname, "dataset": dname, "id": s.id,
-                           "language": s.language, "kind": s.kind,
-                           "latency_ms": run.latency_ms, "stages_ms": run.stages_ms,
-                           "metrics": score_sample(s, run),
-                           "pred": [{"quad": ln.quad, "text": ln.text, "score": ln.score}
-                                    for ln in run.lines]}
-                    rows.append(row)
-                    fh.write(json.dumps(row, ensure_ascii=False) + "\n")
-                summary["results"].setdefault(sname, {})[dname] = summarize_dataset(todo, rows)
-            sys_meta.update(system.describe())
-            meta["systems"][sname] = sys_meta
-            del system
-    meta["finished_at"] = datetime.now(UTC).isoformat()
-    (out / "run.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False, default=str),
-                                  encoding="utf-8")
-    (out / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False),
-                                      encoding="utf-8")
+    * ``profile``: page list from ``evaluation/profiles/<name>.json`` (hash-verified).
+      ``blind`` needs ``unseal_blind`` (reason); ``validation``/``blind`` runs need ``purpose``
+      and are appended to ``experiments/heldout_access.jsonl``.
+    * Every page row is appended to ``pages.jsonl`` as soon as it is scored (checkpoint);
+      ``resume=<run dir>`` skips (system, dataset, page) rows already there. Rows carry their
+      ``segment``; if the environment differs between segments, latency is not merged.
+    * ``use_cache``: DocOCR pages are served from the prediction cache when the key matches;
+      such rows are ``cached`` and excluded from latency (accuracy only). Fresh predictions
+      are always written to the cache.
+    * ``lock``: hold the measurement lock (no concurrent benchmark / profiling run).
+    """
+    from contextlib import AbstractContextManager, nullcontext
+
+    from document_intelligence.evaluation import ocr_profiles as op
+    from document_intelligence.evaluation.baseline_meta import (
+        missing_baseline_items,
+        run_baseline_meta,
+    )
+    from document_intelligence.evaluation.benchmark import environment_metadata
+    from document_intelligence.evaluation.cache import (
+        PredictionCache,
+        fingerprint_sha256,
+        page_key,
+        system_fingerprint,
+    )
+    from document_intelligence.evaluation.measure_lock import measurement_lock
+
+    prof_meta: dict[str, Any] | None = None
+    if profile:
+        if profile in op.SEALED_PROFILES and not unseal_blind:
+            raise PermissionError(f"profile {profile!r} is sealed (Final Blind Test); pass "
+                                  "an unseal reason only after all defaults are frozen")
+        if profile in op.LOGGED_PROFILES and not purpose:
+            raise ValueError(f"profile {profile!r} requires a purpose (access is logged)")
+        data = op.load_profile(profile)
+        prof_meta = {"name": profile, "sha256": op.profile_sha256(profile),
+                     "pages": sum(len(v) for v in data.values()),
+                     "unseal_reason": unseal_blind}
+        if limit:
+            data = {d: ss[:limit] for d, ss in data.items()}
+    else:
+        data = {d: load_samples(d)[:limit] if limit else load_samples(d) for d in datasets}
+    done: set[tuple[str, str, str]] = set()
+    if resume is not None:
+        out = resume
+        meta: dict[str, Any] = json.loads((out / "run.json").read_text(encoding="utf-8"))
+        run_id = meta["run_id"]
+        with (out / "pages.jsonl").open(encoding="utf-8") as fh:
+            for line in fh:
+                if line.strip():
+                    r = json.loads(line)
+                    done.add((r["system"], r["dataset"], r["id"]))
+        segment = len(meta.get("segments", [])) or 1
+    else:
+        run_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:6]
+        out = (out_root or REPO_ROOT / "evaluation" / "reports" / "raw") / f"ocr-{run_id}"
+        out.mkdir(parents=True, exist_ok=True)
+        meta = {"run_id": run_id, "kind": "ocr", "repeat": repeat, "datasets": {},
+                "systems": {}, "protocol": protocol, "segments": [],
+                "started_at": datetime.now(UTC).isoformat()}
+        segment = 0
+    lock_ctx: AbstractContextManager[Any] = (measurement_lock(f"ocr bench {run_id}") if lock
+                                             else nullcontext())
+    with lock_ctx:
+        meta["environment"] = environment_metadata()
+        meta["baseline_meta"] = run_baseline_meta(list(data), protocol, repeat, prof_meta)
+        seg: dict[str, Any] = {"segment": segment, "started_at": datetime.now(UTC).isoformat(),
+                               "env_sha256": _env_fingerprint(meta),
+                               "skipped_done_rows": len(done), "use_cache": use_cache,
+                               "status": "running"}
+        meta.setdefault("segments", []).append(seg)
+        for d, ss in data.items():
+            meta["datasets"][d] = {"pages": len(ss), "synthetic": any(s.synthetic for s in ss),
+                                   "languages": sorted({s.language for s in ss}),
+                                   "dpi": sorted({s.dpi for s in ss})}
+        if profile in op.LOGGED_PROFILES and purpose:
+            op.log_heldout_access(profile, run_id, purpose, systems)
+        cache = PredictionCache()
+        code = _engine_code()
+        _write_json(out / "run.json", meta)
+        with (out / "pages.jsonl").open("a", encoding="utf-8") as fh:
+            for sname in systems:
+                _run_system(sname, data, done, meta, fh, out, run_id, repeat, segment,
+                            protocol, use_cache, cache, code, log, page_key,
+                            fingerprint_sha256, system_fingerprint)
+        seg["status"] = "finished"
+        seg["finished_at"] = datetime.now(UTC).isoformat()
+        seg["cache"] = {"hits": cache.hits, "misses": cache.misses}
+        meta["finished_at"] = seg["finished_at"]
+        meta["baseline_missing"] = missing_baseline_items(meta)
+        meta["latency_comparable_across_segments"] = len(
+            {x["env_sha256"] for x in meta["segments"]}) == 1
+        _write_json(out / "run.json", meta)
+        _write_json(out / "summary.json", summarize_run(out, meta))
     return out
+
+
+def _run_system(sname: str, data: dict[str, list[OCRSample]], done: set[tuple[str, str, str]],
+                meta: dict[str, Any], fh: Any, out: Path, run_id: str, repeat: int,
+                segment: int, protocol: str, use_cache: bool, cache: Any,
+                code: dict[str, Any], log: Callable[[str], None], page_key: Any,
+                fingerprint_sha256: Any, system_fingerprint: Any) -> None:
+    from document_intelligence.evaluation import ocr_profiles as op
+
+    # VRAM baseline = device usage before this system constructs/loads anything (in-process
+    # and subprocess systems are then comparable: both peaks include model load).
+    vram_pre = _resources_mod._nvml_used()
+    try:
+        system = resolve_system(sname)
+        with ResourceMonitor(children=True, vram_baseline_bytes=vram_pre) as lmon:
+            load_ms = system.load()
+    except Exception as e:  # recorded, the run continues with other systems
+        meta["systems"][sname] = {"error": f"{type(e).__name__}: {e}"}
+        log(f"[{sname}] unavailable: {e}")
+        return
+    sys_meta: dict[str, Any] = meta["systems"].get(sname) or {}
+    sys_meta.setdefault("load_by_segment", {})[str(segment)] = {
+        "load_ms": load_ms, "load_resources": _resources(lmon)}
+    sys_meta["load_ms"] = load_ms
+    sys_meta["load_resources"] = _resources(lmon)
+    sys_meta.setdefault("resources", {})
+    desc = system.describe()
+    fp_sha = None
+    if isinstance(system, DocOCRSystem):
+        try:
+            fp = system_fingerprint(desc, meta["environment"].get("packages", {}), code)
+            fp_sha = fingerprint_sha256(fp)
+            sys_meta["cache_fingerprint"] = {"sha256": fp_sha, **fp}
+        except ValueError as e:
+            sys_meta["cache_fingerprint"] = {"error": str(e)}
+    for dname, samples in data.items():
+        todo = [s for s in samples if s.language in system.languages
+                and (sname, dname, s.id) not in done]
+        if not todo:
+            continue
+        img_sha = {s.id: (op.file_sha256(sample_image_path(s))
+                          if sample_image_path(s).is_file() else "") for s in todo}
+        cached_rows: dict[str, dict[str, Any]] = {}
+        if use_cache and fp_sha:
+            for s in todo:
+                if not img_sha[s.id]:
+                    continue
+                hit = cache.get(page_key(fp_sha, img_sha[s.id]))
+                if hit is not None:
+                    cached_rows[s.id] = hit
+        to_run = [s for s in todo if s.id not in cached_rows]
+        log(f"[{sname}] {dname}: {len(to_run)} pages to run, {len(cached_rows)} from cache")
+        count = [0]
+
+        def emit(s: OCRSample, run: PageRun, cached: bool, _d: str = dname,
+                 _n: int = len(todo), _img: dict[str, str] = img_sha,
+                 _cnt: list[int] = count) -> None:
+            row = {"system": sname, "dataset": _d, "id": s.id, "language": s.language,
+                   "kind": s.kind, "segment": segment, "cached": cached,
+                   "image_sha256": _img[s.id],
+                   "latency_ms": [] if cached else run.latency_ms,
+                   "stages_ms": {} if cached else run.stages_ms,
+                   "metrics": score_sample(s, run, protocol),
+                   "pred": [{"quad": ln.quad, "text": ln.text, "score": ln.score}
+                            for ln in run.lines]}
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+            fh.flush()
+            if fp_sha and not cached and _img[s.id]:
+                cache.put(page_key(fp_sha, _img[s.id]), row["pred"],
+                          {"system": sname, "run_id": run_id})
+            _cnt[0] += 1
+            if _cnt[0] % 10 == 0 or _cnt[0] == _n:
+                log(f"[{sname}] {_d}: {_cnt[0]}/{_n}")
+
+        for s in todo:
+            if s.id in cached_rows:
+                emit(s, PageRun([PredLineBox(p["quad"], p["text"], p["score"])
+                                 for p in cached_rows[s.id]["pred"]], []), True)
+        mon = ResourceMonitor(children=True, vram_baseline_bytes=vram_pre)
+        try:
+            with mon:
+                if to_run and isinstance(system, DocOCRSystem):
+                    system.run_pages(to_run, repeat, on_page=lambda s_, r_: emit(s_, r_, False))
+                elif to_run:
+                    runs = system.run_pages(to_run, repeat)
+                    for s in to_run:
+                        if s.id in runs:
+                            emit(s, runs[s.id], False)
+        except Exception as e:  # one failing system/dataset must not stop the run
+            sys_meta.setdefault("errors", {})[dname] = f"{type(e).__name__}: {e}"
+            log(f"[{sname}] {dname} failed: {type(e).__name__}: {e}")
+        if to_run:
+            sys_meta["resources"][dname] = {**_resources(mon), "segment": segment,
+                                            "pages_timed": len(to_run)}
+    sys_meta.update(desc)
+    meta["systems"][sname] = sys_meta
+    _write_json(out / "run.json", meta)
+    del system
+
+
+def summarize_run(out: Path, meta: dict[str, Any]) -> dict[str, Any]:
+    """Summary from ``pages.jsonl`` (all segments). Latency of segments recorded in different
+    environments is reported per segment only."""
+    from document_intelligence.evaluation import ocr_profiles as op
+
+    rows = [json.loads(line) for line in
+            (out / "pages.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+    comparable = meta.get("latency_comparable_across_segments", True)
+    prof = (meta.get("baseline_meta") or {}).get("profile")
+    if prof:
+        data = op.load_profile(prof["name"], verify=False)
+    else:
+        data = {d: load_samples(d) for d in meta["datasets"]}
+    summary: dict[str, Any] = {"run_id": meta["run_id"], "protocol": meta.get("protocol"),
+                               "profile": prof, "results": {}}
+    for sname, smeta in meta["systems"].items():
+        if "error" in smeta:
+            continue
+        langs = system_languages(sname)
+        for dname, ss in data.items():
+            expected = [s for s in ss if s.language in langs]
+            got = [r for r in rows if r["system"] == sname and r["dataset"] == dname]
+            if not expected:
+                continue
+            res = summarize_dataset(expected, got)
+            if not comparable:
+                for blk in [res["all"], *res["by_language"].values()]:
+                    blk["latency_ms"] = {"note": "segments recorded in different "
+                                                 "environments; see latency_by_segment"}
+                res["latency_by_segment"] = {
+                    str(k): summarize_group([r for r in got if r.get("segment", 0) == k])
+                    ["latency_ms"] for k in sorted({r.get("segment", 0) for r in got})}
+            summary["results"].setdefault(sname, {})[dname] = res
+    return summary
 
 
 def rescore_run(run_dir: Path, reason: str) -> dict[str, Any]:
@@ -502,7 +780,7 @@ def rescore_run(run_dir: Path, reason: str) -> dict[str, Any]:
     for sname, smeta in run["systems"].items():
         if "error" in smeta:
             continue
-        langs = SYSTEMS[sname]().languages
+        langs = system_languages(sname)
         for dname in run["datasets"]:
             expected = [s for s in samples[dname].values() if s.language in langs]
             got = [r for r in rows if r["system"] == sname and r["dataset"] == dname]
@@ -520,6 +798,50 @@ def rescore_run(run_dir: Path, reason: str) -> dict[str, Any]:
     (run_dir / "run.json").write_text(json.dumps(run, indent=2, ensure_ascii=False,
                                                  default=str), encoding="utf-8")
     return info
+
+
+def rescore_protocol(run_dir: Path, protocol: str = "v0.2",
+                     out_dir: Path | None = None) -> dict[str, Any]:
+    """Score a finished run's saved predictions under ``protocol`` **without touching the
+    original files**: writes ``pages.<protocol>.jsonl`` and ``summary.<protocol>.json`` (to
+    ``out_dir`` or next to the run). Pages of datasets no longer present are skipped and
+    counted. The v0.1 keys of every page must equal the stored ones (asserted), so any
+    difference between protocols is a protocol difference, not a re-run."""
+    run = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
+    rows = [json.loads(line) for line in
+            (run_dir / "pages.jsonl").read_text(encoding="utf-8").splitlines() if line]
+    samples = {d: {s.id: s for s in load_samples(d)} for d in run["datasets"]}
+    out_rows = []
+    mismatch = 0
+    for r in rows:
+        s = samples[r["dataset"]][r["id"]]
+        pr = PageRun([PredLineBox(p["quad"], p["text"], p["score"]) for p in r["pred"]],
+                     r["latency_ms"], r["stages_ms"])
+        new = score_sample(s, pr, protocol=protocol)
+        base = {k: v for k, v in new.items() if k != "ext"}
+        mismatch += int(base != r["metrics"])
+        out_rows.append({**r, "metrics": new})
+    summary: dict[str, Any] = {"run_id": run["run_id"], "protocol": protocol,
+                               "v01_key_mismatches": mismatch, "results": {}}
+    for sname, smeta in run["systems"].items():
+        if "error" in smeta:
+            continue
+        langs = system_languages(sname)
+        for dname in run["datasets"]:
+            expected = [s for s in samples[dname].values() if s.language in langs]
+            got = [r for r in out_rows if r["system"] == sname and r["dataset"] == dname]
+            if expected and got:
+                summary["results"].setdefault(sname, {})[dname] = summarize_dataset(expected,
+                                                                                    got)
+    dst = out_dir or run_dir
+    dst.mkdir(parents=True, exist_ok=True)
+    with (dst / f"pages.{protocol}.jsonl").open("w", encoding="utf-8") as fh:
+        for r in out_rows:
+            fh.write(json.dumps(r, ensure_ascii=False) + "\n")
+    (dst / f"summary.{protocol}.json").write_text(json.dumps(summary, indent=2,
+                                                             ensure_ascii=False),
+                                                  encoding="utf-8")
+    return {"rows": len(out_rows), "v01_key_mismatches": mismatch}
 
 
 def main(argv: list[str] | None = None) -> int:  # pragma: no cover - CLI glue
