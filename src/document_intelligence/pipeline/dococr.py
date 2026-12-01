@@ -19,6 +19,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
 from document_intelligence import __version__
+from document_intelligence.ocr.crop_policy import CropPolicy
+from document_intelligence.ocr.ctc import DecodePolicy
 from document_intelligence.ocr.detection import DBParams, DBStats, filter_degenerate
 from document_intelligence.ocr.postprocess import (
     OCRLine,
@@ -60,8 +62,18 @@ class DocOCRConfig:
     db: DBParams | None = None  # None -> thresholds from inference.yml
     rec_batch_size: int = 6
     rec_sort_by_ratio: bool = True
-    decoder: Literal["greedy", "beam"] = "greedy"
+    decoder: Literal["greedy", "beam", "selective"] = "greedy"
     beam_width: int = 8
+    # EXP-004 decoding policy (ocr.ctc.DecodePolicy); 0 / defaults = v0.1 behaviour
+    sel_tau: float = 0.0
+    sel_margin: float = 0.0
+    space_bias_ko: float = 0.0
+    space_bias_lat: float = 0.0
+    # EXP-003 recognition crop policy (ocr.crop_policy.CropPolicy); None = v0.1 behaviour
+    crop_policy: CropPolicy | None = None
+    # EXP-009 two-pass detection: {"first_limit_type": "max", "first_limit": 960,
+    # "h_small": 20, "min_boxes": 1}; None = single pass at det_limit_*
+    det_two_pass: dict[str, Any] | None = None
     rec_score_thresh: float = 0.0  # lines below are kept but flagged, never silently dropped
     dedupe: bool = True
     intra_op_threads: int | None = None
@@ -76,6 +88,24 @@ class DocOCRConfig:
     deployment_profile: str = "benchmark"
     # Only for measuring hand-modified model files; recorded in describe() / bench metadata.
     skip_artifact_verification: bool = False
+
+    def __post_init__(self) -> None:
+        # experiment configs arrive as JSON: accept plain dicts for the nested settings
+        if isinstance(self.db, dict):
+            self.db = DBParams(**self.db)
+        if isinstance(self.crop_policy, dict):
+            self.crop_policy = CropPolicy(**self.crop_policy)
+
+    def decode_policy(self) -> DecodePolicy:
+        return DecodePolicy(mode=self.decoder, beam_width=self.beam_width, sel_tau=self.sel_tau,
+                            sel_margin=self.sel_margin, space_bias_ko=self.space_bias_ko,
+                            space_bias_lat=self.space_bias_lat)
+
+
+# Fields added in v0.2 (EXP-003/004/009). They are left out of ``config_sha256`` while they
+# hold their default, so a default configuration keeps the v0.1 hash (cache keys, resume).
+V02_FIELDS: dict[str, Any] = {"sel_tau": 0.0, "sel_margin": 0.0, "space_bias_ko": 0.0,
+                              "space_bias_lat": 0.0, "crop_policy": None, "det_two_pass": None}
 
 
 @dataclass
@@ -123,9 +153,11 @@ class DocOCREngine:
             cfg.det_model_id, cfg.device, params=cfg.db, limit_side_len=cfg.det_limit_side_len,
             limit_type=cfg.det_limit_type, max_side_limit=cfg.det_max_side_limit,
             profile_prefix=det_prof, **kw)
+        self.crop_policy = CropPolicy.from_any(cfg.crop_policy)
         self.recognizer: PPOCRRecognizer = PPOCRRecognizer(
             cfg.rec_model_id, cfg.device, batch_size=cfg.rec_batch_size,
             decoder=cfg.decoder, beam_width=cfg.beam_width, sort_by_ratio=cfg.rec_sort_by_ratio,
+            decode_policy=cfg.decode_policy(), rec_interp=self.crop_policy.rec_interp,
             profile_prefix=rec_prof, **kw)
         self.load_ms: dict[str, float] = {}
         self.gate: dict[str, Any] = {}
@@ -206,8 +238,10 @@ class DocOCREngine:
                            if info and info.probs_are_normalized else None),
             "precision": "fp32" + ("+tf32" if cfg.device == "cuda" and cfg.cuda_tf32 else ""),
             "config": config,
-            "config_sha256": hashlib.sha256(json.dumps(config, sort_keys=True, default=str)
-                                            .encode()).hexdigest(),
+            "config_sha256": hashlib.sha256(json.dumps(
+                {k: v for k, v in config.items()
+                 if not (k in V02_FIELDS and v == V02_FIELDS[k])},
+                sort_keys=True, default=str).encode()).hexdigest(),
             "preprocessing": {
                 "det_resize": f"{cfg.det_limit_type}:{cfg.det_limit_side_len}, multiple of 32, "
                               f"max side {cfg.det_max_side_limit}, cv2 INTER_LINEAR",
@@ -216,20 +250,55 @@ class DocOCREngine:
                                   "scale": self.detector.scale, "channel_order": "BGR"},
                 "crop": "DLT homography + cv2.warpPerspective INTER_CUBIC, BORDER_REPLICATE; "
                         "size int(max edge lengths); rotate 90° CCW if H/W >= 1.5",
+                "crop_policy": self.crop_policy.to_dict(),
                 "rec_resize": {"height": spec.height, "min_width": spec.min_width,
-                               "max_width": spec.max_width, "interpolation": "INTER_LINEAR",
+                               "max_width": spec.max_width,
+                               "interpolation": f"INTER_{spec.interpolation.upper()}",
                                "normalize": "(x/255 - 0.5) / 0.5", "pad": "right, zeros"},
                 "rec_batch": {"size": cfg.rec_batch_size, "sort_by_ratio": cfg.rec_sort_by_ratio,
                               "sort": "stable (list.sort)"}},
             "postprocessing": {
                 "db": vars(self.detector.params) if self.detector.params else None,
-                "decoder": cfg.decoder, "beam_width": cfg.beam_width if cfg.decoder == "beam"
-                else None, "rec_score_thresh": cfg.rec_score_thresh,
+                "decoder": cfg.decoder, "beam_width": cfg.beam_width if cfg.decoder != "greedy"
+                else None, "decode_policy": vars(cfg.decode_policy()),
+                "rec_score_thresh": cfg.rec_score_thresh,
                 "dedupe": {"enabled": cfg.dedupe, "iou": 0.5, "containment": 0.9},
                 "text_normalisation": "Unicode NFC (raw text kept as text_raw)",
                 "reading_order": "postprocess.sort_reading_order(overlap=0.5) v0.1",
                 "empty_text": "dropped after recognition (flag empty_text)"},
         }
+
+    def _detect(self, img: Any, debug: bool, timings: dict[str, float]) -> Any:
+        """Single pass, or the EXP-009 two-pass rule: detect at a low resolution first and
+        re-detect the whole page at the configured resolution when the first pass suggests
+        small text (median box height below ``h_small`` original pixels) or finds fewer than
+        ``min_boxes`` boxes. Timings of both passes are summed; ``det_repass`` is 1 when the
+        second pass ran."""
+        import statistics
+
+        import numpy as np
+
+        tp = self.config.det_two_pass
+        if not tp:
+            det = self.detector.detect(img, keep_input=debug)
+            timings.update(det.timings_ms)
+            return det
+        d1 = self.detector.detect(img, keep_input=debug,
+                                  limit_type=tp.get("first_limit_type", "max"),
+                                  limit_side_len=int(tp.get("first_limit", 960)))
+        hs = [0.5 * (float(np.linalg.norm(b.quad[3] - b.quad[0]))
+                     + float(np.linalg.norm(b.quad[2] - b.quad[1]))) for b in d1.boxes]
+        small = (len(hs) < int(tp.get("min_boxes", 1))
+                 or (bool(hs) and statistics.median(hs) < float(tp.get("h_small", 20))))
+        if not small:
+            timings.update(d1.timings_ms)
+            timings["det_repass"] = 0.0
+            return d1
+        d2 = self.detector.detect(img, keep_input=debug)
+        for k, v in d1.timings_ms.items():
+            timings[k] = v + d2.timings_ms.get(k, 0.0)
+        timings["det_repass"] = 1.0
+        return d2
 
     # ------------------------------------------------------------------ main entry
 
@@ -244,12 +313,17 @@ class DocOCREngine:
         img = ensure_bgr_u8(image, input_order=input_order)
         timings: dict[str, float] = {"load_image": (time.perf_counter() - t0) * 1e3}
 
-        det = self.detector.detect(img, keep_input=debug)
-        timings.update(det.timings_ms)
+        det = self._detect(img, debug, timings)
         boxes = filter_degenerate(det.boxes)
 
         t1 = time.perf_counter()
-        crops = [crop_quad(img, b.quad) for b in boxes]
+        pol = self.crop_policy
+        if pol.is_default:
+            crops = [crop_quad(img, b.quad) for b in boxes]
+        else:  # recognition crop region only; the output polygon stays b.quad
+            ih, iw = img.shape[:2]
+            crops = [crop_quad(img, pol.apply(b.quad, iw, ih), interpolation=pol.warp_interp)
+                     for b in boxes]
         timings["crop"] = (time.perf_counter() - t1) * 1e3
 
         rec = self.recognizer.recognize([c.image for c in crops]) if crops else None
@@ -268,7 +342,8 @@ class DocOCREngine:
             ln = OCRLine(quad=b.quad, text_raw=raw, text=normalize_text(raw),
                          det_score=b.score, rec_score=h.mean_conf, char_scores=h.char_probs,
                          rec_score_min=h.min_conf, rec_score_geo=h.geo_mean_conf,
-                         language_model=cfg.rec_model_id)
+                         language_model=cfg.rec_model_id,
+                         text_greedy=rec.texts_greedy[i] if rec.texts_greedy else raw)
             if not ln.text:
                 ln.flags.append("empty_text")
             if ln.rec_score < cfg.rec_score_thresh:

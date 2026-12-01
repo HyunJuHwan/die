@@ -214,6 +214,7 @@ class RecResizeSpec:
     height: int = 48
     min_width: int = 320  # PP-OCR rec_image_shape [3, 48, 320]: lower bound for max_wh_ratio
     max_width: int = 3200  # PaddleX OCRReisizeNormImg.max_imgW
+    interpolation: str = "linear"  # cv2 resize: linear (PaddleX default) | area | cubic | nearest
 
 
 def rec_batch_width(crops: list[U8Array], spec: RecResizeSpec) -> int:
@@ -246,7 +247,9 @@ def resize_norm_rec(crop: U8Array, batch_width: int, spec: RecResizeSpec
     else:
         rw = min(math.ceil(spec.height * w / h), batch_width)
     rw = max(rw, 1)
-    resized = cv2.resize(crop, (rw, spec.height), interpolation=cv2.INTER_LINEAR)
+    flag = {"linear": cv2.INTER_LINEAR, "area": cv2.INTER_AREA, "cubic": cv2.INTER_CUBIC,
+            "nearest": cv2.INTER_NEAREST}[spec.interpolation]
+    resized = cv2.resize(crop, (rw, spec.height), interpolation=flag)
     out = np.zeros((3, spec.height, batch_width), dtype=np.float32)
     chw = resized.transpose(2, 0, 1).astype(np.float32)
     chw *= np.float32(2.0 / 255.0)

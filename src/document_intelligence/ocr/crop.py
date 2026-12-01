@@ -91,7 +91,8 @@ def crop_quad(image: U8Array, quad: object, *, vertical_ratio: float = VERTICAL_
     w, h = max(w, 1), max(h, 1)
     dst = np.array([[0, 0], [w, 0], [w, h], [0, h]], dtype=np.float64)
     m = homography_from_quad(q, dst)
-    flag = {"cubic": cv2.INTER_CUBIC, "linear": cv2.INTER_LINEAR}[interpolation]
+    flag = {"cubic": cv2.INTER_CUBIC, "linear": cv2.INTER_LINEAR, "area": cv2.INTER_AREA,
+            "nearest": cv2.INTER_NEAREST}[interpolation]
     out = cv2.warpPerspective(image, m, (w, h), flags=flag, borderMode=cv2.BORDER_REPLICATE)
     rotated = h / w >= vertical_ratio
     if rotated:

@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from document_intelligence.core.model_registry import ModelCatalog, ModelRecord
 from document_intelligence.ocr.charset import Charset
-from document_intelligence.ocr.ctc import CTCHypothesis, beam_decode, greedy_decode
+from document_intelligence.ocr.ctc import CTCHypothesis, DecodePolicy, decode_lines
 from document_intelligence.ocr.detection import DBParams, DBStats, DetectedBox, db_postprocess
 from document_intelligence.ocr.preprocess import (
     IMAGENET_MEAN,
@@ -267,10 +267,13 @@ class PPOCRDetector(_OnnxModel):
                               unclip_ratio=float(post.get("unclip_ratio", 1.5)))
         self.mean, self.std, self.scale, self.params = mean, std, scale, params
 
-    def preprocess(self, image_bgr: U8Array) -> tuple[F32Array, ImageTransform]:
-        resized, tf = resize_for_detection(image_bgr, limit_side_len=self.limit_side_len,
-                                           limit_type=self.limit_type,
-                                           max_side_limit=self.max_side_limit)
+    def preprocess(self, image_bgr: U8Array, *, limit_type: LimitType | None = None,
+                   limit_side_len: int | None = None) -> tuple[F32Array, ImageTransform]:
+        resized, tf = resize_for_detection(
+            image_bgr,
+            limit_side_len=self.limit_side_len if limit_side_len is None else limit_side_len,
+            limit_type=self.limit_type if limit_type is None else limit_type,
+            max_side_limit=self.max_side_limit)
         return to_batch(normalize_to_chw(resized, self.mean, self.std, self.scale)), tf
 
     def infer(self, tensor: F32Array) -> F32Array:
@@ -279,10 +282,13 @@ class PPOCRDetector(_OnnxModel):
         out: F32Array = sess.run([io.outputs[0].name], {io.inputs[0].name: tensor})[0]
         return out
 
-    def detect(self, image_bgr: U8Array, *, keep_input: bool = False) -> DetectionOutput:
+    def detect(self, image_bgr: U8Array, *, keep_input: bool = False,
+               limit_type: LimitType | None = None,
+               limit_side_len: int | None = None) -> DetectionOutput:
         self.load()
         t0 = time.perf_counter()
-        tensor, tf = self.preprocess(image_bgr)
+        tensor, tf = self.preprocess(image_bgr, limit_type=limit_type,
+                                     limit_side_len=limit_side_len)
         t1 = time.perf_counter()
         out = self.infer(tensor)
         t2 = time.perf_counter()
@@ -317,6 +323,8 @@ class RecognitionOutput:
     texts_raw: list[str]
     timings_ms: dict[str, float]
     batches: list[dict[str, int]]  # per batch: size, width
+    texts_greedy: list[str] = field(default_factory=list)  # unbiased greedy (raw recogniser)
+    decode_stats: dict[str, int] = field(default_factory=dict)
 
 
 def inspect_recognizer(sess: Any, yml: dict[str, Any]) -> tuple[RecognizerInfo, Charset]:
@@ -362,21 +370,25 @@ class PPOCRRecognizer(_OnnxModel):
     """
 
     def __init__(self, model_id: str = "ppocr.v5.korean_mobile_rec", device: Device = "cpu",
-                 *, batch_size: int = 6, decoder: Literal["greedy", "beam"] = "greedy",
-                 beam_width: int = 8, sort_by_ratio: bool = True, **kw: Any) -> None:
+                 *, batch_size: int = 6, decoder: str = "greedy",
+                 beam_width: int = 8, sort_by_ratio: bool = True,
+                 decode_policy: DecodePolicy | None = None, rec_interp: str = "linear",
+                 **kw: Any) -> None:
         super().__init__(model_id, device, **kw)
         self.batch_size = batch_size
         self.decoder = decoder
         self.beam_width = beam_width
         self.sort_by_ratio = sort_by_ratio
+        self.policy = decode_policy or DecodePolicy(mode=decoder, beam_width=beam_width)
+        self.rec_interp = rec_interp
         self.info: RecognizerInfo | None = None
         self.charset: Charset | None = None
-        self.spec = RecResizeSpec()
+        self.spec = RecResizeSpec(interpolation=rec_interp)
 
     def _after_load(self, session: Any, io: ModelIO, yml: dict[str, Any]) -> None:
         info, charset = inspect_recognizer(session, yml)
         self.info, self.charset = info, charset
-        self.spec = RecResizeSpec(height=info.input_height)
+        self.spec = RecResizeSpec(height=info.input_height, interpolation=self.rec_interp)
 
     def infer(self, batch: F32Array) -> F32Array:
         sess = self.session
@@ -394,6 +406,13 @@ class PPOCRRecognizer(_OnnxModel):
         n = len(crops)
         timings = {"rec_preprocess": 0.0, "rec_infer": 0.0, "rec_decode": 0.0}
         hyps: list[CTCHypothesis | None] = [None] * n
+        ghyps: list[CTCHypothesis | None] = [None] * n
+        stats = {"beam_lines": 0, "biased_lines": 0}
+        space = len(charset.tokens) - 1 if charset.has_space else None  # space is last
+        tokens = charset.tokens
+
+        def is_hangul(idx: list[int]) -> bool:
+            return any(0xAC00 <= ord(c) <= 0xD7A3 for i in idx for c in tokens[i])
         order = list(range(n))
         if self.sort_by_ratio:  # similar widths per batch -> less padding compute
             order.sort(key=lambda i: crops[i].shape[1] / max(crops[i].shape[0], 1))
@@ -406,21 +425,26 @@ class PPOCRRecognizer(_OnnxModel):
             t1 = time.perf_counter()
             probs = self.infer(arr)
             t2 = time.perf_counter()
-            dec = (greedy_decode(probs) if self.decoder == "greedy"
-                   else beam_decode(probs, beam=self.beam_width))
-            for i, h in zip(idx, dec, strict=True):
+            res = decode_lines(probs, self.policy, space=space, is_hangul=is_hangul)
+            for i, h, g in zip(idx, res.final, res.greedy, strict=True):
                 hyps[i] = h
+                ghyps[i] = g
+            stats["beam_lines"] += res.beam_lines
+            stats["biased_lines"] += res.biased_lines
             t3 = time.perf_counter()
             timings["rec_preprocess"] += (t1 - t0) * 1e3
             timings["rec_infer"] += (t2 - t1) * 1e3
             timings["rec_decode"] += (t3 - t2) * 1e3
             batches_meta.append({"size": len(idx), "width": bw, "frames": int(probs.shape[1])})
         done = [h for h in hyps if h is not None]
-        if len(done) != n:
+        gdone = [h for h in ghyps if h is not None]
+        if len(done) != n or len(gdone) != n:
             raise RuntimeError("recognition result count mismatch")
         texts = [charset.decode_indices(h.indices) for h in done]
         return RecognitionOutput(hypotheses=done, texts_raw=texts, timings_ms=timings,
-                                 batches=batches_meta)
+                                 batches=batches_meta,
+                                 texts_greedy=[charset.decode_indices(h.indices) for h in gdone],
+                                 decode_stats=stats)
 
     def raw_probs(self, crops: list[U8Array]) -> F32Array:
         """Unbatched raw output for one crop list padded to a common width (analysis/tests)."""

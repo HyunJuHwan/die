@@ -273,3 +273,103 @@ def forced_alignment(probs: F32Array, labels: list[int], blank: int = 0
                 spans[k][0] = t
             spans[k][1] = t + 1
     return [(a, b) for a, b in spans]
+
+
+# ------------------------------------------------------------------ decoding policy (EXP-004)
+
+
+@dataclass(frozen=True)
+class DecodePolicy:
+    """How a batch of CTC outputs is decoded (EXP-004).
+
+    * ``mode``: ``greedy`` (default, PP-OCR), ``beam`` (prefix beam search for every line) or
+      ``selective`` (greedy first; prefix beam only for lines that look uncertain: minimum
+      first-frame character probability < ``sel_tau``, or a frame whose two best classes are
+      the space and another class within ``sel_margin`` — a space/character near-tie).
+    * ``space_bias_ko`` / ``space_bias_lat``: an additive offset on the **log-probability** of
+      the space class, then each frame is renormalised (the recogniser outputs softmax
+      probabilities, so this is ``p'_space ∝ e^β · p_space``). The offset is chosen per line
+      from the *unbiased* greedy text: ``_ko`` when it contains Hangul, ``_lat`` otherwise.
+      β > 0 makes spaces more likely, β < 0 less likely; β = 0 changes nothing.
+
+    The unbiased greedy result is always kept (``DecodeResult.greedy``) so the raw recogniser
+    output is never overwritten (approval §5: raw greedy / final / normalised text).
+    """
+
+    mode: str = "greedy"  # greedy | beam | selective
+    beam_width: int = 8
+    sel_tau: float = 0.0
+    sel_margin: float = 0.0
+    space_bias_ko: float = 0.0
+    space_bias_lat: float = 0.0
+
+    @property
+    def biased(self) -> bool:
+        return bool(self.space_bias_ko or self.space_bias_lat)
+
+
+@dataclass
+class DecodeResult:
+    final: list[CTCHypothesis]
+    greedy: list[CTCHypothesis]  # unbiased best path (raw recogniser output)
+    beam_lines: int = 0  # lines decoded with prefix beam search
+    biased_lines: int = 0  # lines whose probabilities were space-biased
+
+
+def apply_space_bias(probs: F32Array, space: int, beta: float) -> F32Array:
+    """``p[:, space] *= e^β`` then renormalise each frame (log-prob offset on a softmax)."""
+    import numpy as np
+
+    p = probs.astype(np.float64, copy=True)
+    p[..., space] *= math.exp(beta)
+    p /= p.sum(axis=-1, keepdims=True)
+    return p.astype(np.float32)
+
+
+def space_near_tie(probs: F32Array, space: int, margin: float, blank: int = 0) -> bool:
+    """True if some frame has the space class and another class as its two best classes with
+    a probability gap < ``margin``."""
+    import numpy as np
+
+    if margin <= 0 or probs.shape[0] == 0:
+        return False
+    top2 = np.argsort(probs, axis=-1)[:, -2:]  # T×2 (second best, best)
+    vals = np.take_along_axis(probs, top2, axis=-1)
+    has_space = (top2 == space).any(axis=1)
+    gap = vals[:, 1] - vals[:, 0]
+    return bool(np.any(has_space & (gap < margin)))
+
+
+def decode_lines(probs: F32Array, policy: DecodePolicy, *, space: int | None,
+                 is_hangul: object, blank: int = 0) -> DecodeResult:
+    """Decode a batch ``N×T×C`` under ``policy``. ``is_hangul(indices) -> bool`` decides the
+    script of a line from its greedy labels (callable supplied by the recogniser, which knows
+    the dictionary). The default policy returns exactly :func:`greedy_decode`'s result."""
+    p = probs[None] if probs.ndim == 2 else probs
+    greedy = greedy_decode(p, blank)
+    if policy.mode == "greedy" and not policy.biased:
+        return DecodeResult(final=greedy, greedy=greedy)
+    if policy.mode == "beam" and not policy.biased:
+        return DecodeResult(final=beam_decode(p, beam=policy.beam_width, blank=blank),
+                            greedy=greedy, beam_lines=p.shape[0])
+    final: list[CTCHypothesis] = []
+    beams = biased = 0
+    for n in range(p.shape[0]):
+        pn = p[n]
+        g = greedy[n]
+        if policy.biased and space is not None:
+            beta = policy.space_bias_ko if is_hangul(g.indices) else policy.space_bias_lat  # type: ignore[operator]
+            if beta:
+                pn = apply_space_bias(pn, space, beta)
+                biased += 1
+        use_beam = policy.mode == "beam" or (policy.mode == "selective" and (
+            (bool(g.char_probs) and min(g.char_probs) < policy.sel_tau)
+            or (space is not None and space_near_tie(pn, space, policy.sel_margin, blank))))
+        if use_beam:
+            final.append(beam_decode(pn[None], beam=policy.beam_width, blank=blank)[0])
+            beams += 1
+        elif pn is p[n]:
+            final.append(g)
+        else:
+            final.append(greedy_decode(pn[None], blank)[0])
+    return DecodeResult(final=final, greedy=greedy, beam_lines=beams, biased_lines=biased)

@@ -32,6 +32,7 @@ class OCRLine:
     rec_score_geo: float = 0.0
     language_model: str = ""  # recogniser model id
     flags: list[str] = field(default_factory=list)  # e.g. "dropped_duplicate", "low_conf"
+    text_greedy: str = ""  # unbiased greedy decoding (raw recogniser output, EXP-004)
 
     @property
     def bbox(self) -> tuple[float, float, float, float]:
