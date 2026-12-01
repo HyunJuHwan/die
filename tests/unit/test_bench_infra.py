@@ -9,6 +9,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -82,6 +83,9 @@ def test_old_and_corrupt_locks_are_stale(tmp_path: Path) -> None:
         {"pid": os.getpid(), "host": "x", "started_ts": 0}), encoding="utf-8")
     assert ml.is_stale(ml.read_lock(tmp_path) or {}) == "older than max age"
     (tmp_path / ml.LOCK_NAME).write_text("{not json", encoding="utf-8")
+    assert ml.status(tmp_path)["stale"] is None  # may still be being written (review H6)
+    old = time.time() - ml.CORRUPT_GRACE_S - 5
+    os.utime(tmp_path / ml.LOCK_NAME, (old, old))
     assert ml.status(tmp_path)["stale"] == "corrupt lock file"
     with ml.measurement_lock("x", tmp_path):
         pass
