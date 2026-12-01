@@ -1,0 +1,275 @@
+"""CTC decoding, implemented from the definitions in Graves et al. (2006).
+
+Notation: the recogniser outputs ``y ∈ R^{T×C}``, a per-frame distribution over ``C``
+classes (index 0 = blank). A *path* ``π ∈ {0..C-1}^T`` has probability ``∏_t y[t, π_t]``.
+The collapse map ``B`` removes repeats, then blanks: ``B(a a – b – b) = "abb"``.
+The probability of a label sequence ``l`` is the sum over all paths that collapse to it:
+``p(l | y) = Σ_{π ∈ B^{-1}(l)} ∏_t y[t, π_t]``.
+
+Provided here
+* :func:`greedy_decode` — best *path* (argmax per frame, then ``B``). O(T·C). This is what
+  PP-OCR uses. It is not the most likely *label sequence* in general.
+* :func:`prefix_beam_search` — approximate best label sequence: keeps the ``beam`` most
+  probable prefixes, each with separate "ends in blank" / "ends in non-blank" masses so that
+  paths collapsing to the same prefix are merged (Hannun et al., 2014). Log-space.
+* :func:`sequence_log_prob` — exact ``log p(l | y)`` with the CTC forward algorithm over the
+  blank-extended label ``l' = (–, l1, –, l2, …, –)``. Used for confidence and in tests as
+  the oracle that beam scores must match.
+
+Confidence (docs/research/CTC_DECODING.md §4): PP-OCR reports the arithmetic mean of the
+probability at the first frame of each emitted character. We return per-character
+probabilities and several aggregates; raw scores are model-specific and are never compared
+across models (CLAUDE.md rule 3).
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import numpy as np
+    from numpy.typing import NDArray
+
+    F32Array = NDArray[np.float32]
+
+NEG_INF = float("-inf")
+
+
+@dataclass
+class CTCHypothesis:
+    indices: list[int]  # label indices (no blanks)
+    char_probs: list[float]  # per emitted char: prob at its first frame (PP-OCR convention)
+    char_max_probs: list[float]  # per emitted char: max prob over its frames
+    char_frames: list[tuple[int, int]]  # [start, end) frame span of each char's run
+    log_prob: float | None = None  # path log-prob (greedy) or label-sequence log-prob (beam)
+    extras: dict[str, float] = field(default_factory=dict)
+
+    @property
+    def mean_conf(self) -> float:
+        """PP-OCR compatible confidence: mean of first-frame probabilities (0 if empty)."""
+        return float(sum(self.char_probs) / len(self.char_probs)) if self.char_probs else 0.0
+
+    @property
+    def min_conf(self) -> float:
+        return float(min(self.char_probs)) if self.char_probs else 0.0
+
+    @property
+    def geo_mean_conf(self) -> float:
+        if not self.char_probs:
+            return 0.0
+        return float(math.exp(sum(math.log(max(p, 1e-12)) for p in self.char_probs)
+                              / len(self.char_probs)))
+
+
+def _logsumexp(a: float, b: float) -> float:
+    if a == NEG_INF:
+        return b
+    if b == NEG_INF:
+        return a
+    m = max(a, b)
+    return m + math.log(math.exp(a - m) + math.exp(b - m))
+
+
+def check_distribution(probs: F32Array, atol: float = 1e-3) -> bool:
+    """True if each frame sums to 1 (softmax already applied inside the model)."""
+    import numpy as np
+
+    s = probs.sum(axis=-1)
+    return bool(np.all(np.abs(s - 1.0) < atol))
+
+
+def greedy_decode(probs: F32Array, blank: int = 0) -> list[CTCHypothesis]:
+    """Best-path decoding for a batch ``N×T×C`` (or a single ``T×C``)."""
+    import numpy as np
+
+    p = probs[None] if probs.ndim == 2 else probs
+    out: list[CTCHypothesis] = []
+    if p.shape[1] == 0:  # zero frames (e.g. empty crop): the only path is empty
+        return [CTCHypothesis([], [], [], [], 0.0) for _ in range(p.shape[0])]
+    idx = p.argmax(axis=2)  # N×T
+    mx = np.take_along_axis(p, idx[..., None], axis=2)[..., 0]  # N×T
+    for n in range(p.shape[0]):
+        seq, prob = idx[n], mx[n]
+        t_len = len(seq)
+        # Run boundaries: a new run starts where the class changes.
+        starts = np.flatnonzero(np.r_[True, seq[1:] != seq[:-1]])
+        ends = np.r_[starts[1:], t_len]
+        keep = seq[starts] != blank
+        s_k, e_k = starts[keep], ends[keep]
+        hyp = CTCHypothesis(
+            indices=[int(i) for i in seq[s_k]],
+            char_probs=[float(prob[s]) for s in s_k],
+            char_max_probs=[float(prob[s:e].max()) for s, e in zip(s_k, e_k, strict=True)],
+            char_frames=[(int(s), int(e)) for s, e in zip(s_k, e_k, strict=True)],
+            log_prob=float(np.log(np.maximum(prob, 1e-30)).sum()),
+        )
+        out.append(hyp)
+    return out
+
+
+def sequence_log_prob(probs: F32Array, labels: list[int], blank: int = 0) -> float:
+    """Exact ``log p(labels | probs)`` via the CTC forward (alpha) recursion.
+
+    ``l'`` = blank-interleaved labels, length ``S = 2|l| + 1``.
+    alpha[0, 0] = y[0, –], alpha[0, 1] = y[0, l1]
+    alpha[t, s] = (alpha[t-1, s] + alpha[t-1, s-1] + [l'_s ≠ – and l'_s ≠ l'_{s-2}]·alpha[t-1, s-2])
+                  · y[t, l'_s]
+    p(l) = alpha[T-1, S-1] + alpha[T-1, S-2]
+    """
+    import numpy as np
+
+    y = np.log(np.maximum(probs.astype(np.float64), 1e-300))
+    t_len = y.shape[0]
+    if t_len == 0:  # zero frames: p(empty) = 1, any non-empty label has probability 0
+        return 0.0 if not labels else NEG_INF
+    ext = [blank]
+    for lab in labels:
+        ext += [lab, blank]
+    s_len = len(ext)
+    if len(labels) > t_len:
+        return NEG_INF
+    alpha = np.full(s_len, NEG_INF)
+    alpha[0] = y[0, ext[0]]
+    if s_len > 1:
+        alpha[1] = y[0, ext[1]]
+    for t in range(1, t_len):
+        new = np.full(s_len, NEG_INF)
+        for s in range(s_len):
+            a = alpha[s]
+            if s >= 1:
+                a = _logsumexp(a, alpha[s - 1])
+            if s >= 2 and ext[s] != blank and ext[s] != ext[s - 2]:
+                a = _logsumexp(a, alpha[s - 2])
+            if a != NEG_INF:
+                new[s] = a + y[t, ext[s]]
+        alpha = new
+    res = alpha[-1]
+    if s_len > 1:
+        res = _logsumexp(res, alpha[-2])
+    return float(res)
+
+
+def prefix_beam_search(probs: F32Array, beam: int = 8, blank: int = 0,
+                       prune_log: float = math.log(1e-4), max_cands: int = 20
+                       ) -> list[tuple[list[int], float]]:
+    """CTC prefix beam search on one ``T×C`` matrix. Returns ``[(labels, log_p)]`` sorted by
+    probability (best first). ``log_p`` approximates ``log p(labels|y)`` (exact when the
+    beam never drops a path that contributes to the prefix).
+
+    Per frame only classes with ``log y >= prune_log`` (at most ``max_cands`` + blank) are
+    expanded; for a peaky CTC output this keeps the search ~O(T · beam · k).
+    """
+    import numpy as np
+
+    y = np.log(np.maximum(probs.astype(np.float64), 1e-300))
+    # prefix -> (log P_blank_end, log P_nonblank_end)
+    beams: dict[tuple[int, ...], tuple[float, float]] = {(): (0.0, NEG_INF)}
+    for t in range(y.shape[0]):
+        row = y[t]
+        cands = np.flatnonzero(row >= prune_log)
+        if len(cands) > max_cands:
+            cands = cands[np.argsort(row[cands])[::-1][:max_cands]]
+        nxt: dict[tuple[int, ...], list[float]] = {}
+
+        def add(prefix: tuple[int, ...], pb: float, pnb: float,
+                store: dict[tuple[int, ...], list[float]] = nxt) -> None:
+            cur = store.setdefault(prefix, [NEG_INF, NEG_INF])
+            cur[0] = _logsumexp(cur[0], pb)
+            cur[1] = _logsumexp(cur[1], pnb)
+
+        for prefix, (pb, pnb) in beams.items():
+            total = _logsumexp(pb, pnb)
+            # 1) emit blank: prefix unchanged, now ends in blank
+            add(prefix, total + float(row[blank]), NEG_INF)
+            last = prefix[-1] if prefix else None
+            for cand in cands:
+                k = int(cand)
+                if k == blank:
+                    continue
+                lp = float(row[k])
+                if k == last:
+                    # 2a) repeat without blank in between collapses: prefix unchanged
+                    add(prefix, NEG_INF, pnb + lp)
+                    # 2b) after a blank, the same char starts a new symbol
+                    add((*prefix, k), NEG_INF, pb + lp)
+                else:
+                    add((*prefix, k), NEG_INF, total + lp)
+        ranked = sorted(nxt.items(), key=lambda kv: _logsumexp(kv[1][0], kv[1][1]),
+                        reverse=True)[:beam]
+        beams = {k: (v[0], v[1]) for k, v in ranked}
+    final = sorted(((list(k), _logsumexp(*v)) for k, v in beams.items()),
+                   key=lambda kv: kv[1], reverse=True)
+    return final
+
+
+def beam_decode(probs: F32Array, beam: int = 8, blank: int = 0) -> list[CTCHypothesis]:
+    """Batch wrapper returning :class:`CTCHypothesis` objects.
+
+    Character frame spans and probabilities for the beam result are recovered from the best
+    path *constrained* to the chosen labels: we use the greedy alignment when the label
+    sequences agree, otherwise a Viterbi forced alignment.
+    """
+    p = probs[None] if probs.ndim == 2 else probs
+    greedy = greedy_decode(p, blank)
+    out: list[CTCHypothesis] = []
+    for n in range(p.shape[0]):
+        res = prefix_beam_search(p[n], beam=beam, blank=blank)
+        labels, lp = res[0] if res else ([], NEG_INF)
+        g = greedy[n]
+        if labels == g.indices:
+            hyp = CTCHypothesis(g.indices, g.char_probs, g.char_max_probs, g.char_frames, lp)
+        else:
+            spans = forced_alignment(p[n], labels, blank)
+            probs_first = [float(p[n][s, lab]) for (s, _), lab in zip(spans, labels, strict=True)]
+            probs_max = [float(p[n][s:e, lab].max()) for (s, e), lab in
+                         zip(spans, labels, strict=True)]
+            hyp = CTCHypothesis(labels, probs_first, probs_max, spans, lp)
+        hyp.extras["greedy_agrees"] = float(labels == g.indices)
+        out.append(hyp)
+    return out
+
+
+def forced_alignment(probs: F32Array, labels: list[int], blank: int = 0
+                     ) -> list[tuple[int, int]]:
+    """Viterbi best path constrained to collapse to ``labels``; returns per-label frame spans."""
+    import numpy as np
+
+    y = np.log(np.maximum(probs.astype(np.float64), 1e-300))
+    t_len = y.shape[0]
+    ext = [blank]
+    for lab in labels:
+        ext += [lab, blank]
+    s_len = len(ext)
+    if not labels or t_len == 0 or len(labels) > t_len:
+        return []  # nothing to align (or no frames to align to)
+    delta = np.full((t_len, s_len), NEG_INF)
+    back = np.zeros((t_len, s_len), dtype=np.int64)
+    delta[0, 0] = y[0, ext[0]]
+    delta[0, 1] = y[0, ext[1]]
+    for t in range(1, t_len):
+        for s in range(s_len):
+            best, arg = delta[t - 1, s], s
+            if s >= 1 and delta[t - 1, s - 1] > best:
+                best, arg = delta[t - 1, s - 1], s - 1
+            if s >= 2 and ext[s] != blank and ext[s] != ext[s - 2] and \
+                    delta[t - 1, s - 2] > best:
+                best, arg = delta[t - 1, s - 2], s - 2
+            if best != NEG_INF:
+                delta[t, s] = best + y[t, ext[s]]
+                back[t, s] = arg
+    st: int = s_len - 1 if delta[-1, s_len - 1] >= delta[-1, s_len - 2] else s_len - 2
+    states = [st]
+    for t in range(t_len - 1, 0, -1):
+        st = int(back[t, st])
+        states.append(st)
+    states.reverse()
+    spans: list[list[int]] = [[-1, -1] for _ in labels]
+    for t, st in enumerate(states):
+        if st % 2 == 1:
+            k = st // 2
+            if spans[k][0] < 0:
+                spans[k][0] = t
+            spans[k][1] = t + 1
+    return [(a, b) for a, b in spans]

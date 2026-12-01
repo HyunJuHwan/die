@@ -66,3 +66,22 @@ def test_never_imported_anywhere() -> None:
             if mod.split(".")[0] in NEVER:
                 violations.append(f"{f.relative_to(PKG)} imports {mod}")
     assert not violations, "\n".join(violations)
+
+
+INFERENCE_RUNTIMES = {"torch", "onnxruntime", "onnx", "paddle", "paddleocr", "paddlex",
+                      "transformers", "openvino", "tensorrt", "vllm", "pytesseract"}
+
+
+def test_ocr_algorithms_are_model_and_runtime_independent() -> None:
+    """ocr/ (ARCHITECTURE §7 `ocr-algorithms`): array algorithms only. It may use numpy/cv2
+    (lazily), never an inference runtime, and depends on no project layer except schemas."""
+    violations: list[str] = []
+    for f in (PKG / "ocr").rglob("*.py"):
+        for mod in _imports(f):
+            rel = f.relative_to(PKG)
+            if mod.split(".")[0] in INFERENCE_RUNTIMES:
+                violations.append(f"{rel} imports {mod}")
+            if mod.startswith("document_intelligence.") and not mod.startswith(
+                    ("document_intelligence.ocr", "document_intelligence.schemas")):
+                violations.append(f"{rel} imports {mod}")
+    assert not violations, "\n".join(violations)
