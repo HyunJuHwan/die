@@ -1,0 +1,61 @@
+{
+  "_comment": "SHA-256 of fetched model files (scripts/fetch_models.py). Weights live in models/ (git-ignored).",
+  "models": {
+    "ppocr.v5.en_mobile_rec": {
+      "inference.onnx": {
+        "sha256": "b5f833dfc5d0eb71da397b4efa06ebeee9b431b690a47d6af40d77d8eabc557f",
+        "bytes": 7848423,
+        "revision": "3fafbc3b5dcf93dd72add9f48368be8a3a2cd33b",
+        "url": "https://huggingface.co/PaddlePaddle/en_PP-OCRv5_mobile_rec_onnx/resolve/3fafbc3b5dcf93dd72add9f48368be8a3a2cd33b/inference.onnx"
+      },
+      "inference.yml": {
+        "sha256": "27e91d0582f40168aa218303c76e184bc78fa7a5d105aad0cfbad8458b441067",
+        "bytes": 3964,
+        "revision": "3fafbc3b5dcf93dd72add9f48368be8a3a2cd33b",
+        "url": "https://huggingface.co/PaddlePaddle/en_PP-OCRv5_mobile_rec_onnx/resolve/3fafbc3b5dcf93dd72add9f48368be8a3a2cd33b/inference.yml"
+      }
+    },
+    "ppocr.v5.korean_mobile_rec": {
+      "inference.onnx": {
+        "sha256": "92f0b7785e64fc9090106a241cf4c1eb97472824558272751b88a2a4476d3a08",
+        "bytes": 13418787,
+        "revision": "5c6f574b8e2230adf4287b33e736d71b9fabd28e",
+        "url": "https://huggingface.co/PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx/resolve/5c6f574b8e2230adf4287b33e736d71b9fabd28e/inference.onnx"
+      },
+      "inference.yml": {
+        "sha256": "f757fa1c40e99edcf27e9cce879b93eb2a51fa46f5ef39095689b8c37dd75998",
+        "bytes": 96039,
+        "revision": "5c6f574b8e2230adf4287b33e736d71b9fabd28e",
+        "url": "https://huggingface.co/PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx/resolve/5c6f574b8e2230adf4287b33e736d71b9fabd28e/inference.yml"
+      }
+    },
+    "ppocr.v5.mobile_det": {
+      "inference.onnx": {
+        "sha256": "a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d",
+        "bytes": 4826518,
+        "revision": "e6f4fa85f00e168c862bc462aebca69eef9b3d3d",
+        "url": "https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx/resolve/e6f4fa85f00e168c862bc462aebca69eef9b3d3d/inference.onnx"
+      },
+      "inference.yml": {
+        "sha256": "98069072e1b6b37d727fd9d9f11725faa46d6ea0de012f2ed26caea011c37699",
+        "bytes": 903,
+        "revision": "e6f4fa85f00e168c862bc462aebca69eef9b3d3d",
+        "url": "https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx/resolve/e6f4fa85f00e168c862bc462aebca69eef9b3d3d/inference.yml"
+      }
+    },
+    "tesseract.v5.best": {
+      "kor.traineddata": {
+        "sha256": "f888d4038348a0c3d25151e7f452bda0d74ca275b18cab146798bcbb94084fff",
+        "bytes": 12528128,
+        "revision": "e12c65a915945e4c28e237a9b52bc4a8f39a0cec",
+        "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/e12c65a915945e4c28e237a9b52bc4a8f39a0cec/kor.traineddata"
+      },
+      "eng.traineddata": {
+        "sha256": "8280aed0782fe27257a68ea10fe7ef324ca0f8d85bd2fd145d1c2b560bcb66ba",
+        "bytes": 15400601,
+        "revision": "e12c65a915945e4c28e237a9b52bc4a8f39a0cec",
+        "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/e12c65a915945e4c28e237a9b52bc4a8f39a0cec/eng.traineddata"
+      }
+    }
+  }
+}

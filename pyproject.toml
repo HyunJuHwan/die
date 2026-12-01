@@ -29,6 +29,7 @@ perf = [
 vision = [
     "numpy>=2",                                     # BSD-3
     "opencv-python-headless>=4.10",                 # Apache-2.0 (+ bundled FFmpeg LGPL-2.1)
+    "pyyaml>=6",                                    # MIT (PP-OCR inference.yml, safe_load)
 ]
 synth = ["reportlab>=4"]                            # BSD-3 (synthetic test documents)
 ml = ["document-intelligence[onnx-gpu,torch,perf,vision,synth]"]
@@ -89,7 +90,7 @@ packages = ["document_intelligence"]
 
 [[tool.mypy.overrides]]
 module = ["pypdfium2.*", "reportlab.*", "onnxruntime.*", "pynvml.*", "psutil.*", "cv2.*",
-          "apted.*", "pycocotools.*", "torch.*", "onnx.*", "numpy.*"]
+          "apted.*", "pycocotools.*", "torch.*", "onnx.*", "numpy.*", "yaml.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

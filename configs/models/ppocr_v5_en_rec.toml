@@ -23,6 +23,7 @@ verified_at = 2026-11-30
 commercial_status = "allowed"
 allowed_profiles = ["product", "benchmark"]
 permitted_uses = ["internal_benchmark"]
+artifact_hashes = { "inference.onnx" = "b5f833dfc5d0eb71da397b4efa06ebeee9b431b690a47d6af40d77d8eabc557f", "inference.yml" = "27e91d0582f40168aa218303c76e184bc78fa7a5d105aad0cfbad8458b441067" }  # sha256, fetched 2026-11-30 (configs/models.lock.json)
 
 [license.risk]
 explicit_restriction = "none"

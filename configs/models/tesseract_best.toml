@@ -23,6 +23,7 @@ verified_at = 2026-11-30
 commercial_status = "allowed"
 allowed_profiles = ["product", "benchmark"]
 permitted_uses = ["internal_benchmark"]
+artifact_hashes = { "kor.traineddata" = "f888d4038348a0c3d25151e7f452bda0d74ca275b18cab146798bcbb94084fff", "eng.traineddata" = "8280aed0782fe27257a68ea10fe7ef324ca0f8d85bd2fd145d1c2b560bcb66ba" }  # sha256, fetched 2026-11-30 (configs/models.lock.json)
 
 [license.risk]
 explicit_restriction = "none"
