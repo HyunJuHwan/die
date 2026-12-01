@@ -590,9 +590,14 @@ def run_ocr_benchmark(datasets: list[str], systems: list[str], *, repeat: int = 
                                              else nullcontext())
     with lock_ctx:
         meta["environment"] = environment_metadata()
-        meta["baseline_meta"] = run_baseline_meta(list(data), protocol, repeat, prof_meta)
+        # Baseline metadata is recorded per segment; the top-level block stays the one of
+        # segment 0 (a resume must never overwrite how the first segment was measured).
+        seg_meta = run_baseline_meta(list(data), protocol, repeat, prof_meta)
+        meta.setdefault("baseline_meta", seg_meta)
+        env_fp = _env_fingerprint({"baseline_meta": seg_meta,
+                                   "environment": meta["environment"]})
         seg: dict[str, Any] = {"segment": segment, "started_at": datetime.now(UTC).isoformat(),
-                               "env_sha256": _env_fingerprint(meta),
+                               "env_sha256": env_fp, "baseline_meta": seg_meta,
                                "skipped_done_rows": len(done), "use_cache": use_cache,
                                "status": "running"}
         meta.setdefault("segments", []).append(seg)
@@ -615,6 +620,9 @@ def run_ocr_benchmark(datasets: list[str], systems: list[str], *, repeat: int = 
         seg["cache"] = {"hits": cache.hits, "misses": cache.misses}
         meta["finished_at"] = seg["finished_at"]
         meta["baseline_missing"] = missing_baseline_items(meta)
+        meta["baseline_eligible_all_segments"] = all(
+            (x.get("baseline_meta") or {}).get("git", {}).get("baseline_eligible", False)
+            for x in meta["segments"])
         meta["latency_comparable_across_segments"] = len(
             {x["env_sha256"] for x in meta["segments"]}) == 1
         _write_json(out / "run.json", meta)

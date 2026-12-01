@@ -247,6 +247,10 @@ def test_bench_checkpoint_resume_and_segments(toy_env: dict[str, Any]) -> None:
     assert [r["segment"] for r in rows] == [0, 0, 1]
     run = json.loads((out / "run.json").read_text(encoding="utf-8"))
     assert [s["status"] for s in run["segments"]] == ["finished", "finished"]
+    # per-segment baseline metadata; the top-level block is segment 0's (never overwritten)
+    assert all("baseline_meta" in s for s in run["segments"])
+    assert run["baseline_meta"] == run["segments"][0]["baseline_meta"]
+    assert "baseline_eligible_all_segments" in run
     summ = json.loads((out / "summary.json").read_text(encoding="utf-8"))
     res = summ["results"]["fake"]["toy"]["all"]
     assert res["missing_ids"] == [] and res["pages_processed"] == 3
@@ -266,6 +270,8 @@ def test_bench_segments_in_different_env_are_not_merged(toy_env: dict[str, Any],
     monkeypatch.setattr(bm, "hardware_info", lambda: {**real(), "cpu": "another machine"})
     ob.run_ocr_benchmark(["toy"], ["fake"], repeat=1, resume=out, log=lambda m: None)
     run = json.loads((out / "run.json").read_text(encoding="utf-8"))
+    assert run["baseline_meta"]["hardware"]["cpu"] != "another machine"
+    assert run["segments"][1]["baseline_meta"]["hardware"]["cpu"] == "another machine"
     assert run["latency_comparable_across_segments"] is False
     summ = json.loads((out / "summary.json").read_text(encoding="utf-8"))
     r = summ["results"]["fake"]["toy"]
