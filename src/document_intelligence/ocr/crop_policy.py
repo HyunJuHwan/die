@@ -13,8 +13,8 @@ sees (approval §6, requirement §11 "Recognition용 Crop 영역과 최종 출�
    ``CropByPolys.get_minarea_rect_crop``; re-implemented from the Apache-2.0 spec, no code
    copied).
 2. padding along the quad's own axes: fixed ``pad_x_px`` / ``pad_y_px`` plus text-height
-   relative ``pad_x_rel`` / ``pad_y_rel`` (× mean left/right edge length). Negative values
-   shrink. Pixels outside the image come from ``BORDER_REPLICATE`` in the warp.
+   relative ``pad_x_rel`` / ``pad_y_rel`` (× :func:`text_height`, the quad's short side).
+   Negative values shrink. Pixels outside the image come from ``BORDER_REPLICATE`` in the warp.
 3. interpolation of the perspective warp (``warp_interp``) and of the recogniser resize
    (``rec_interp``, applied by the recogniser).
 
@@ -68,11 +68,23 @@ class CropPolicy:
         q = np.asarray(quad, dtype=np.float64).reshape(4, 2).copy()
         q = round_quad(q, self.rounding, img_w, img_h)
         if self.pad_x_px or self.pad_y_px or self.pad_x_rel or self.pad_y_rel:
-            h = 0.5 * (np.linalg.norm(q[3] - q[0]) + np.linalg.norm(q[2] - q[1]))
+            h = text_height(q)
             px = self.pad_x_px + self.pad_x_rel * h
             py = self.pad_y_px + self.pad_y_rel * h
             q = pad_quad(q, px, py)
         return q
+
+
+def text_height(q: FloatArray) -> float:
+    """Glyph height of a line quad = its short side (mean of the two edge pairs). For a
+    horizontal line that is the left/right edge; for a tall box of vertical text (cropped and
+    rotated by 90°) it is the top/bottom edge — using the left/right edge there would make the
+    "height" the line length (fixed 2026-12-01, EXP-003, test_relative_padding_tall_box)."""
+    import numpy as np
+
+    vert = 0.5 * (float(np.linalg.norm(q[3] - q[0])) + float(np.linalg.norm(q[2] - q[1])))
+    horz = 0.5 * (float(np.linalg.norm(q[1] - q[0])) + float(np.linalg.norm(q[2] - q[3])))
+    return min(vert, horz)
 
 
 def pad_quad(q: FloatArray, px: float, py: float) -> FloatArray:

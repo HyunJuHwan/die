@@ -201,7 +201,7 @@ def _cmd_crop_parity(args: argparse.Namespace) -> int:
     text = json.dumps(res, ensure_ascii=False, indent=1, default=str)
     if args.out:
         Path(args.out).write_text(text, encoding="utf-8")
-    print(text)
+    print(json.dumps(res, ensure_ascii=True, indent=1, default=str))  # cp949 console
     return 0
 
 

@@ -210,3 +210,71 @@ def diff_runs(run_a: Path, sys_a: str, run_b: Path, sys_b: str | None = None
                    "same_v01_metrics": same_metric, "max_quad_abs_diff_px": max_dq,
                    "text_diff_pages": text_diff_pages[:20]}
     return out
+
+
+RECEVAL_METRICS: dict[str, tuple[str, str | None, bool]] = {
+    # name: (numerator field, denominator field or None = 1 per line, lower_is_better)
+    "unstable": ("unstable", None, True),
+    "cer": ("ed", "ref", True),
+    "jamo_cer": ("jamo_ed", "jamo_ref", True),
+    "line_exact": ("exact", None, False),
+    "ws_recall": ("ws_tp", "ws_fn+tp", False),
+    "ws_precision": ("ws_tp", "ws_fp+tp", False),
+}
+
+
+def _receval_rows(run_dir: Path) -> dict[tuple[str, str, int], dict[str, Any]]:
+    out = {}
+    with (run_dir / "lines.jsonl").open(encoding="utf-8") as fh:
+        for line in fh:
+            if line.strip():
+                r = json.loads(line)
+                out[(r["dataset"], r["page"], int(r["line"]))] = r
+    kept, _ = drop_sealed_rows([{"dataset": k[0], "id": k[1], "_k": k} for k in out])
+    return {r["_k"]: out[r["_k"]] for r in kept}
+
+
+def _nd(r: dict[str, Any], num: str, den: str | None) -> tuple[float, float]:
+    if den is None:
+        return float(r[num]), 1.0
+    if den == "ws_fn+tp":
+        return float(r["ws_tp"]), float(r["ws_tp"] + r["ws_fn"])
+    if den == "ws_fp+tp":
+        return float(r["ws_tp"]), float(r["ws_tp"] + r["ws_fp"])
+    return float(r[num]), float(r[den])
+
+
+def compare_receval(run_a: Path, run_b: Path, metric: str, *, datasets: list[str] | None = None,
+                    languages: list[str] | None = None, n_boot: int = DEFAULT_BOOT,
+                    seed: int = DEFAULT_SEED) -> dict[str, Any]:
+    """Paired comparison of two GT-crop runs line by line (same GT lines, same jitter grid);
+    the resampling unit is the document group stored with each line (jitter variants of a line
+    are already folded into that line's indicator, approval §6)."""
+    num, den, lower_better = RECEVAL_METRICS[metric]
+    ra, rb = _receval_rows(run_a), _receval_rows(run_b)
+    keys = sorted(k for k in ra.keys() & rb.keys()
+                  if (datasets is None or k[0] in datasets)
+                  and (languages is None or ra[k]["language"] in languages))
+    if any(ra[k]["gt"] != rb[k]["gt"] for k in keys):
+        raise InputMismatchError("GT lines differ between the two receval runs")
+    g, na, da, nb, db = [], [], [], [], []
+    for k in keys:
+        a = _nd(ra[k], num, den)
+        b = _nd(rb[k], num, den)
+        g.append(ra[k]["group"])
+        na.append(a[0])
+        da.append(a[1])
+        nb.append(b[0])
+        db.append(b[1])
+    res = paired_group_bootstrap(g, na, da, nb, db, n_boot=n_boot, seed=seed)
+    if res.get("a"):
+        res["relative_change"] = res["diff"] / res["a"]
+    lo, hi = res.get("ci", [None, None])
+    if res.get("insufficient_groups"):
+        res["verdict"] = "inconclusive: insufficient groups"
+    elif lo is not None and hi is not None:
+        better = hi < 0 if lower_better else lo > 0
+        worse = lo > 0 if lower_better else hi < 0
+        res["verdict"] = "improved" if better else "worse" if worse else "inconclusive"
+    return {"metric": metric, "lines": len(keys), "lower_is_better": lower_better,
+            "clusters": cluster_sizes(g), **res}

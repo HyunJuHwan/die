@@ -48,6 +48,13 @@ def test_relative_padding_uses_text_height() -> None:
     assert out[:, 1].tolist() == [-2, -2, 22, 22] and out[:, 0].tolist() == [0, 100, 100, 0]
 
 
+def test_relative_padding_tall_box_uses_short_side() -> None:
+    # a vertical-text line: 20 px wide, 300 px tall -> glyph height is 20 px, not 300 px
+    tall = np.array([[0.0, 0.0], [20.0, 0.0], [20.0, 300.0], [0.0, 300.0]])
+    out = CropPolicy(pad_x_rel=0.1).apply(tall, 100, 400)
+    assert out[:, 0].tolist() == [-2, 22, 22, -2]  # 0.1 * 20, not 0.1 * 300
+
+
 def test_rounding_modes() -> None:
     assert round_quad(Q, "floor", 200, 100).tolist()[0] == [10, 20]
     assert round_quad(Q, "ceil", 200, 100).tolist()[0] == [11, 21]
