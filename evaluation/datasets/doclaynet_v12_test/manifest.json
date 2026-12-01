@@ -1,0 +1,34 @@
+{
+  "name": "doclaynet_v12_test",
+  "version": "0daf93102e2efce76c3e11a274a5e0d0969391d3",
+  "synthetic": false,
+  "description": "DocLayNet v1.2 test split, single shard test-00004-of-00006.parquet (~1/6 of 4,999 pages). Layout mAP evaluation (11 classes, mapped to coarse-v1).",
+  "source_url": "https://huggingface.co/datasets/docling-project/DocLayNet-v1.2",
+  "source_revision": "0daf93102e2efce76c3e11a274a5e0d0969391d3",
+  "license": "CDLA-Permissive-1.0 (https://github.com/DS4SD/DocLayNet/blob/main/LICENSE)",
+  "license_status": "allowed",
+  "usage": [
+    "internal_eval"
+  ],
+  "attribution": "DocLayNet (c) IBM, CDLA-Permissive-1.0",
+  "copyright_notice": null,
+  "notes": "Shard size 266,503,202 bytes (downloaded 2026-11-30). v1.2 card has no license metadata field; license from the official GitHub LICENSE. DocOCR v0.1 English OCR subset (scripts/prepare_doclaynet_ocr.py, deterministic by page_hash, english stop-word filter): 40 pages = manuals 15, patents_euv_sensitivity 15, patents_ep 10; page_hash[:16]: 0008814c7672d2ff, 00cbcdcc89d8a14f, 01526971b1f9d87a, 01ca174e345c7acc, 0219a8b6078024ec, 02576532310190bd, 04d8c58278a94cd0, 05b156b5c0ef71cd, 05c5655440455e4b, 063097513d8e9785, 065ef2c2d1975ed8, 07093893be7de922, 0709738596d488fe, 079bf1266ffc2474, 0848494348557188, 167f6658cd410df8, 16bb9b7cf972ea5c, 1be78ae03391e1ca, 211d95b71f1e794a, 218e664e4b03da6d, 2315eb20dc925063, 242543ed4dd518a3, 25730c7dac012f2c, 27318a14abe5ae51, 2d704531b47d3474, 2db0fa751fa229a5, 2e8f038df914fdfc, 33b2e7cd9a20517a, 3809761d64f7b231, 382d3f899cfcf1f3, 407a7e4a20ce8c16, 467cbedeb736033b, 46a864eb17eaf705, 47dbfed544047221, 4d1758f565fde0a8, 4e913b7cf31184af, 51d5cfc7aefaa079, 5d3f6d6740d2205a, 755b7d1e20dfb1f2, 80a30cfc7fbf063b",
+  "entries": [
+    {
+      "doc_id": "test-00004-of-00006",
+      "file": "test-00004-of-00006.parquet",
+      "sha256": "509e91dd74cb3d04fb7600834ac64fd1c52f450770dbd5dc26e1a44e828e5ba9",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": null,
+      "languages": [
+        "en",
+        "de",
+        "ja",
+        "zh"
+      ],
+      "split": "eval",
+      "attribution": null
+    }
+  ]
+}

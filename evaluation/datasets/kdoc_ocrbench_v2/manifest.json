@@ -1,0 +1,642 @@
+{
+  "name": "kdoc_ocrbench_v2",
+  "version": "e94ba5be6b3c6ec4fed85b0789fc73395f6930fb",
+  "synthetic": false,
+  "description": "Korean public-sector PDFs (849 single-page) with olmOCR-bench style tests (text_present, tables, header/footer). Real documents.",
+  "source_url": "https://huggingface.co/datasets/ONTHEIT/KDoc-OCRBench-V2",
+  "source_revision": "e94ba5be6b3c6ec4fed85b0789fc73395f6930fb",
+  "license": "Annotations CC BY 4.0 (c) ONTHEIT; PDFs: 677 'no restriction', 172 KOGL Type 1 (attribution per file in licenses.csv)",
+  "license_status": "conditional",
+  "usage": [
+    "internal_eval"
+  ],
+  "attribution": "Tests (c) ONTHEIT, CC BY 4.0. KOGL Type 1 PDFs require the publisher attribution string from licenses.csv.",
+  "copyright_notice": "Source PDFs are not relicensed by ONTHEIT.",
+  "notes": "Total 280,666,190 bytes. DocOCR v0.1 subset (2026-11-30): 48 PDFs, 12 per category, chosen by sha256(filename) order among PDFs with verified text_present tests (scripts/fetch_kdoc_subset.py); 274 text_present tests used. 37 'no restriction', 11 KOGL Type 1 (attribution per entry). Also fetched: text_present.jsonl, licenses.csv, categories.jsonl, README.md. Evaluation only; never used for training or tuning.",
+  "entries": [
+    {
+      "doc_id": "kdoc000",
+      "file": "pdfs/국세청_업무용승용차 관련 비용의 세무처리(법인세) 26.pdf",
+      "sha256": "f20c51a274502e6e0eb8b6e10e05b3a4086e5d5451c6169cd8d8c2e20b6da4ab",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Manuals",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "kdoc001",
+      "file": "pdfs/국토교통부_주택업무편람 정보 404.pdf",
+      "sha256": "69044e53dc96c7778b0078ab68fdd927a4d6192b18596b9c7ac97666a651674d",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Manuals",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "kdoc002",
+      "file": "pdfs/행정안전부_모바일 전자정부서비스 앱 소스코드 검증 가이드라인 41.pdf",
+      "sha256": "7ddb005e3517b0e21f194d6e99c0b590f9f1ff23d182733b0edb700cf1f0ef3d",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Manuals",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "kdoc003",
+      "file": "pdfs/경상남도 진주시_관광장소별 관광약자 편의를 위한 관광매뉴얼_01번_49번 1.pdf",
+      "sha256": "7f897b76ba5427a1cd41e315611a14fcaf8165263efb8b1b9e83f38971f8900d",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Manuals",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "kdoc004",
+      "file": "pdfs/한국인터넷진흥원_대한민국 핀테크 기업 편람(국문) 42.pdf",
+      "sha256": "154523d032ff46f58790aee349e64883c6dfdb1468546a0527bba5731290ede8",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Manuals",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "kdoc005",
+      "file": "pdfs/한국인터넷진흥원_주요정보통신기반시설_기술적_취약점_분석_평가_상세_가이드 153.pdf",
+      "sha256": "087dc689a2e4f7fca97d911047b3857b79977a93f41972eddd90cc3379339a4c",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Manuals",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "kdoc006",
+      "file": "pdfs/국세청_금융소득 종합과세 해설 174.pdf",
+      "sha256": "d765d447d94e87693042a74c71b2aa59d6a5846b2b5231837dfea4166d5689d0",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Manuals",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "kdoc007",
+      "file": "pdfs/기후에너지환경부 국립환경과학원_환경시험검사 QAQC 핸드북 192.pdf",
+      "sha256": "d383bb73732553393037f1d185da2c798ec1d50c3a40715e437900b261ccdaa5",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Manuals",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "kdoc008",
+      "file": "pdfs/근로복지공단_가입 및 부과업무 실무편람 120.pdf",
+      "sha256": "158e6372b638224a9afa174d4c58b0bc0d10f3f53693998f10a5b4a10565d0b8",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Manuals",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "kdoc009",
+      "file": "pdfs/(제1유형)_개인정보보호위원회_개인정보 유출 등 사고 대응 매뉴얼 7.pdf",
+      "sha256": "e7f3d5ba39bce3052da1d9660d769fa5a9fa7d55937348a3c02377a78b535b17",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Manuals",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": "본 저작물은 '개인정보보호위원회'에서 '2024년' 작성하여 공공누리 제 1유형으로 개방한 '개인정보 유출 등 사고 대응 매뉴얼(2024.3)(작성자:개인정보보호정책과)'을 이용하였으며, 해당 저작물은 '개인정보보호위원회, https://www.pipc.go.kr/np/cop/bbs/selectBoardArticle.do?bbsId=BS217&mCode=G010030000&nttId=10123'에서 무료로 다운받으실 수 있습니다."
+    },
+    {
+      "doc_id": "kdoc010",
+      "file": "pdfs/한국방송통신전파진흥원_국가기술자격검정 정보보안 종목 출제기준1 9.pdf",
+      "sha256": "4f0f9e8de730180b886cf170d88e7972ae8ccd4184b0c6b6ea10718c4ad74ee5",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Manuals",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "kdoc011",
+      "file": "pdfs/(제1유형)_식품의약품안전처_축산물의 표시기준2 47.pdf",
+      "sha256": "82f73fe58362aa362975bdee66b42992f8d4612fd83abd4dee8bd191fbcb5f70",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Manuals",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": "본 저작물은 '식품의약품안전처'에서 '2018년' 작성하여 공공누리 제 1유형으로 개방한 '축산물의_표시기준_고시전문(고시_제2018-9호,_2018.2.23)'을 이용하였으며, 해당 저작물은 '식품의약품안전처, https://www.foodsafetykorea.go.kr/api/newDatasetDetail.do?p_svcTypeCd=API_TYPE03&svc_no=I1160&svc_nm=%EC%B6%95%EC%82%B0%EB%AC%BC%EC%9D%98%20%ED%91%9C%EC%8B%9C%EA%B8%B0%EC%A4%80'에서 무료로 다운받으실 수 있습니다."
+    },
+    {
+      "doc_id": "kdoc012",
+      "file": "pdfs/국토교통부_리츠정보_영업보고서4 8.pdf",
+      "sha256": "994c68aa13bf59a73ff4c6fa3665a2750518736db0539c46c3dd85d1c1483438",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Notices",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "kdoc013",
+      "file": "pdfs/부산도시공사_공공임대주택 예비입주자 모집 3.pdf",
+      "sha256": "137d25b79f851ab36de8d6492702dff09160ee3403ab388f931a7a0846d3c907",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Notices",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "kdoc014",
+      "file": "pdfs/한국토지주택공사_마이홈포털 공공분양주택 입주자모집공고3 31.pdf",
+      "sha256": "7ef9501618aebb769e3ac2c142ba33618f67d8a53262878dd15c1d4530c673be",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Notices",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "kdoc015",
+      "file": "pdfs/[제1유형] 과학기술정보통신부_인공지능 국가전략_1 1.pdf",
+      "sha256": "9483761f41528356222379519a235c3e39caf6da4d765bf31c31dff59118c069",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Notices",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": "본 저작물은 '과학기술정보통신부'에서 '00년' 작성하여 공공누리 제 1유형으로 개방한 '인공지능(AI) 국가전략 발표(작성자:윤상웅 서기관, 이상국 사무관)'을 이용하였으며, 해당 저작물은 '과학기술정보통신부, https://www.msit.go.kr/bbs/view.do?sCode=user&mId=113&mPid=112&pageIndex=1&bbsSeqNo=94&nttSeqNo=2405727&searchOpt=ALL&searchTxt=%EA%B5%AD%EA%B0%80%EC%A0%84%EB%9E%B5'에서 무료로 다운받으실 수 있습니다."
+    },
+    {
+      "doc_id": "kdoc016",
+      "file": "pdfs/국토교통부_리츠정보_투자보고서1 54.pdf",
+      "sha256": "bd9f74da7b173ee6c81f441cf9e10ce6f3ddc1f2b2332c1c3c4946a299ea38f4",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Notices",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "kdoc017",
+      "file": "pdfs/한국토지주택공사_마이홈포털 임대주택 입주자모집공고 34.pdf",
+      "sha256": "71bc2c5226aeac5c79296edc9567c3a0e9214f65521af8b019c9a2b6379a4bee",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Notices",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "kdoc018",
+      "file": "pdfs/한국토지주택공사_마이홈포털 공공분양주택 입주자모집공고1 18.pdf",
+      "sha256": "33a5f175143aaa9d87ddfb177813a11f7860e444311c08a2deab2d2ff5bd4e83",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Notices",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "kdoc019",
+      "file": "pdfs/한국전력공사_전기요금표 1.pdf",
+      "sha256": "e39d39530594a319b4ca1d62a9211a0b49cc780326e38708c53ea30448a453bb",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Notices",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "kdoc020",
+      "file": "pdfs/[대량] 금융위원회_보도자료 10.pdf",
+      "sha256": "a56a072b2431c2df65aeae2bfe3c019d7d53e1c59f5088decc992ed1606d2e09",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Notices",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "kdoc021",
+      "file": "pdfs/국토교통부_리츠정보_투자보고서1 3.pdf",
+      "sha256": "6de8ec42da70d1f6eb94cfd05f03b5197d0cd84d9ce02b682e2155bfedd5316f",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Notices",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "kdoc022",
+      "file": "pdfs/대전광역시_건설공사 품질시험 수수료 2.pdf",
+      "sha256": "d06c92a5ff0b8874e26eaf548a4fa06f56ee37b52f10515a4e4cbab14e11adc4",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Notices",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "kdoc023",
+      "file": "pdfs/한국토지주택공사_직무설명서 1.pdf",
+      "sha256": "4a3a03ea7d0a1a20d9f72e83e82c704cda757d8355f6d68f4823bf0878ded1af",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Notices",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "kdoc024",
+      "file": "pdfs/해양수산부_항만기본계획 5.pdf",
+      "sha256": "1124dee43e58955d4fd03eab15eecf79858d75d76e0dd879668c27d2c0589cb8",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Reports",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "kdoc025",
+      "file": "pdfs/한국관광공사_빅데이터와 함께하는 똑똑한 컨설팅 90.pdf",
+      "sha256": "08476fc189a02cc439b5aa0a9f9b131030b622ca334caf33cc40f5ef10746631",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Reports",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "kdoc026",
+      "file": "pdfs/한국환경공단_하수처리장 에너지 사용환경 개선방안 마련 연구 210.pdf",
+      "sha256": "cc57895dea834a09c7436b095a0d9ae1e2fabf1455bacf47546e5ab1aaf286e8",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Reports",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "kdoc027",
+      "file": "pdfs/대전광역시_대전관광 실태조사 및 발전방향 연구용역 58.pdf",
+      "sha256": "a8ed656fb8af1d852f5ab9a0eb77f3dc3327d505be860b49d10b56d683d004bf",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Reports",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "kdoc028",
+      "file": "pdfs/과학기술정보통신부_한국과학기술기획평가원 조사평가_국가과학기술혁신역량평가 367.pdf",
+      "sha256": "6572a806577707ccf7f04f53a87af5bf4a036c53a42df71c033d230dab337dd0",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Reports",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "kdoc029",
+      "file": "pdfs/(제1유형) 국가유산청_문화유산 향유 및 인식 실태조사 현황 6.pdf",
+      "sha256": "ba7710e16958ec531573416bfc6ed741848656e3e892cbc81c9bf897d1a42322",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Reports",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": "본 저작물은 '국가유산청'에서 '2018년' 작성하여 공공누리 제 1유형으로 개방한 '국가유산청_문화유산 향유 및 인식 실태조사 현황'을 이용하였으며, 해당 저작물은 '국가유산청, http://www.cha.go.kr/cop/bbs/selectBoardArticle.do?nttId=77414&bbsId=BBSMSTR_1045&pageIndex=1&pageUnit=10&searchCnd=&searchWrd=&ctgryLrcls=&ctgryMdcls=&ctgrySmcls=&ntcStartDt=&ntcEndDt=&searchUseYn=&mn=NS_03_09_01'에서 무료로 다운받으실 수 있습니다."
+    },
+    {
+      "doc_id": "kdoc030",
+      "file": "pdfs/과학기술정보통신부_국가연구개발사업 특정평가보고서 314.pdf",
+      "sha256": "17bb38f966ca892d6f07e1ae878cb8bfcda472c5f33271ec65043759c6fb49fc",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Reports",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "kdoc031",
+      "file": "pdfs/[제1유형] 외교부_이란 개황 정보 101.pdf",
+      "sha256": "8afb1724fa0fd8a8b674259ad08a93976c2d97ae4ff2efdd7c4653ddedb62ed6",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Reports",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": "본 저작물은 '외교부'에서 '2016년' 작성하여 공공누리 제 1유형으로 개방한 '이란개황2016(작성자:중동1과)'을 이용하였으며, 해당 저작물은 '외교부, https://www.mofa.go.kr/www/brd/m_4099/view.do?seq=359410'에서 무료로 다운받으실 수 있습니다."
+    },
+    {
+      "doc_id": "kdoc032",
+      "file": "pdfs/[제1유형, 대량] 한국소비자원_시장조사 보고서2 12.pdf",
+      "sha256": "69e74281b085e64b32c930188c416646c524dc0eb1d7b8cdba66ab8f8d117cd6",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Reports",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": "본 저작물은 '한국소비자원'에서 '2025년' 작성하여 공공누리 제 1유형으로 개방한 '한국소비자원_시장조사 보고서: 저당·제로 아이스크림 품질 및 안전성시험 결과(작성자:손지영)'을 이용하였으며, 해당 저작물은 '한국소비자원, https://www.kca.go.kr/smartconsumer/sub.do?menukey=7301&mode=view&no=1003907644&searchKeyword=%ED%92%88%EC%A7%88%20%EB%B0%8F%20%EC%95%88%EC%A0%84%EC%84%B1'에서 무료로 다운받으실 수 있습니다."
+    },
+    {
+      "doc_id": "kdoc033",
+      "file": "pdfs/(제1유형) 중앙선거관리위원회_제19대 대통령선거 투표율 분석 72.pdf",
+      "sha256": "d29a560d94eeea0a8f87fc98a0efbc841902d5d91b44e51e7a6b7147f66369e6",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Reports",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": "본 저작물은 '중앙선거관리위원회'에서 '2017년' 작성하여 공공누리 제 1유형으로 개방한 '제19대 대통령선거 투표율분석'을 이용하였으며, 해당 저작물은 '중앙선거관리위원회, https://www.nec.go.kr/site/nec/ex/bbs/View.do?cbIdx=1129&bcIdx=15218'에서 무료로 다운받으실 수 있습니다."
+    },
+    {
+      "doc_id": "kdoc034",
+      "file": "pdfs/부산광역시_관광1 33.pdf",
+      "sha256": "dc9b1e085c8a2bd730117992f9315c6b70f29163ca10c06086f39305e7cfccae",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Reports",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "kdoc035",
+      "file": "pdfs/대전광역시_빛공해 환경영향평가 169.pdf",
+      "sha256": "91028576c9ad47e54c61ec248468d3a31a985600d5dd0116768f7816b3cc2b06",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Reports",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "kdoc036",
+      "file": "pdfs/[제1유형] 고용노동부_직종별사업체노동력조사_보고서 21.pdf",
+      "sha256": "5de04f54c0cdd2d08557b137b206419324e00b4ec87ecd82a27dec2002539e66",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Statistics",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": "본 저작물은 '고용노동부'에서 '2025년' 작성하여 공공누리 제 1유형으로 개방한 '2025년 직종별사업체노동력조사(하반기)보고서'을 이용하였으며, 해당 저작물은 '고용노동부, http://laborstat.moel.go.kr/lsm/bbs/selectBbsList.do?bbsYn=Y?answerSn=0&bbsId=LSS108&bbsSn=0&leftMenuId=0010001100116&menuId=0010001100116115&pageIndex=1&pageType=&searchCtgryCode=002&subCtgryCode=002'에서 무료로 다운받으실 수 있습니다."
+    },
+    {
+      "doc_id": "kdoc037",
+      "file": "pdfs/[제1유형] 한국가스안전공사_가스통계 DB 23.pdf",
+      "sha256": "9afab645809dfe4c01a3598e513a015eb502452369a86e0afd4b1c79e0860df1",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Statistics",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": "본 저작물은 '한국가스안전공사'에서 '2025년' 작성하여 공공누리 제 1유형으로 개방한 '2024년도 가스통계'을 이용하였으며, 해당 저작물은 '한국가스안전공사, https://www.kgs.or.kr/kgs/aci/board.do'에서 무료로 다운받으실 수 있습니다."
+    },
+    {
+      "doc_id": "kdoc038",
+      "file": "pdfs/한국전력거래소_전력수요전망 2.pdf",
+      "sha256": "1819b06fbebaff934b7301be09d56e3676596ea0a6ecdeb5a080de17feacf609",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Statistics",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "kdoc039",
+      "file": "pdfs/전라남도 고흥군_통계연보 7.pdf",
+      "sha256": "ead192bda2f99939aff23d43b5d3b8a4fbdff6e27a49d29779d2cd430757035f",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Statistics",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "kdoc040",
+      "file": "pdfs/(제1유형) 중앙선거관리위원회_제19대 대통령선거 투표율 분석 337.pdf",
+      "sha256": "e14dfe865f6023820350b80568250b4f3521bcf7b262145ccd212fa906fe624a",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Statistics",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": "본 저작물은 '중앙선거관리위원회'에서 '2017년' 작성하여 공공누리 제 1유형으로 개방한 '제19대 대통령선거 투표율분석'을 이용하였으며, 해당 저작물은 '중앙선거관리위원회, https://www.nec.go.kr/site/nec/ex/bbs/View.do?cbIdx=1129&bcIdx=15218'에서 무료로 다운받으실 수 있습니다."
+    },
+    {
+      "doc_id": "kdoc041",
+      "file": "pdfs/[대량] 교육부_교육통계연보 1.pdf",
+      "sha256": "2959717bd83c63fbf6775b1732fbaa4d9f5d65d798e3c68bf56048f06e78c576",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Statistics",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "kdoc042",
+      "file": "pdfs/경상북도_예천군_통계자료 현황_1 7.pdf",
+      "sha256": "518711daec1940b7e552622ecf0c56119469426815b1df2956ae59db5df12876",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Statistics",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "kdoc043",
+      "file": "pdfs/대구광역시 북구_통계연보 78.pdf",
+      "sha256": "16b7f2e1ae1826b6b2758d9fa5dcf27e6d8499d3021c9539e285076eec972b88",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Statistics",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "kdoc044",
+      "file": "pdfs/한국교육개발원_간추린 교육통계 10.pdf",
+      "sha256": "84a50138cd69cb17958bc896a1a7bac2c2a0eea916fa6649b26777a865f46776",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Statistics",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "kdoc045",
+      "file": "pdfs/(제1유형)_고용노동부_기업체노동비용조사_보고서 43.pdf",
+      "sha256": "561f663b33436ef621222a35c7b8d8387268cd93d0742723c8c9b7571a3a425b",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Statistics",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": "본 저작물은 '고용노동부'에서 '2025년' 작성하여 공공누리 제 1유형으로 개방한 '2024년 기업체노동비용조사 보고서'을 이용하였으며, 해당 저작물은 '고용노동부, https://laborstat.moel.go.kr/lsm/bbs/selectBbsDetail.do'에서 무료로 다운받으실 수 있습니다."
+    },
+    {
+      "doc_id": "kdoc046",
+      "file": "pdfs/경상남도 사천시 통계연보 3.pdf",
+      "sha256": "3dcb32b80a26e4ecb949e1eab55a90c6eae881bbc1565614b4b728fe0997010e",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Statistics",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    },
+    {
+      "doc_id": "kdoc047",
+      "file": "pdfs/부산광역시_관광1 86.pdf",
+      "sha256": "e3cdc4e4e3b3a32522cc6cc882abe339ee36ac58fb88e394f3c882cdf6928aa8",
+      "gt_file": null,
+      "gt_sha256": null,
+      "kind": "Statistics",
+      "languages": [
+        "ko"
+      ],
+      "split": "eval",
+      "attribution": null
+    }
+  ]
+}

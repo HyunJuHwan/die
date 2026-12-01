@@ -77,10 +77,37 @@ class ResourceReport:
     extra: dict[str, float] = field(default_factory=dict)
 
 
+def _children_rss_bytes() -> int | None:
+    """Sum of RSS of all descendant processes (psutil), e.g. a Tesseract CLI call."""
+    try:
+        import psutil
+    except ImportError:
+        return None
+    total = 0
+    try:
+        for c in psutil.Process().children(recursive=True):
+            try:
+                total += int(c.memory_info().rss)
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                continue
+    except psutil.Error:
+        return None
+    return total
+
+
 class ResourceMonitor:
-    def __init__(self, interval_s: float = 0.01, vram: bool = True) -> None:
+    """``vram_baseline_bytes``: subtract this device-usage value instead of the usage at
+    ``__enter__`` (e.g. a value read *before* a model was loaded, so in-process and
+    subprocess systems are measured from the same point; OCR bench review fix). The
+    absolute device peak is reported in ``extra['peak_vram_device_mb']`` either way."""
+
+    def __init__(self, interval_s: float = 0.01, vram: bool = True,
+                 children: bool = False, vram_baseline_bytes: int | None = None) -> None:
         self.interval = interval_s
         self.vram = vram
+        self.children = children
+        self.vram_baseline_bytes = vram_baseline_bytes
+        self._peak_children = 0
         self._stop = threading.Event()
         self._peak_rss = 0
         self._peak_vram = 0
@@ -96,13 +123,20 @@ class ResourceMonitor:
                 v = _nvml_used()
                 if v is not None:
                     self._peak_vram = max(self._peak_vram, v)
+            if self.children:
+                c = _children_rss_bytes()
+                if c is not None:
+                    self._peak_children = max(self._peak_children, c)
             self._stop.wait(self.interval)
 
     def __enter__(self) -> ResourceMonitor:
         self._rss0 = current_rss_bytes()
-        self._vram0 = _nvml_used() if self.vram else None
+        now = _nvml_used() if self.vram else None
+        self._vram0 = (self.vram_baseline_bytes if (self.vram and now is not None and
+                                                     self.vram_baseline_bytes is not None)
+                       else now)
         self._peak_rss = self._rss0 or 0
-        self._peak_vram = self._vram0 or 0
+        self._peak_vram = max(now or 0, self._vram0 or 0)
         self._t0 = time.perf_counter()
         self._th = threading.Thread(target=self._poll, daemon=True)
         self._th.start()
@@ -117,6 +151,11 @@ class ResourceMonitor:
         if r is not None:
             self._peak_rss = max(self._peak_rss, r)
         mb = 1024 * 1024
+        if self.children:
+            self.extra["peak_children_rss_mb"] = self._peak_children / mb
+        if self._vram0 is not None:
+            self.extra["peak_vram_device_mb"] = self._peak_vram / mb
+            self.extra["vram_baseline_mb"] = self._vram0 / mb
         self.report = ResourceReport(
             wall_ms=wall,
             peak_rss_mb=self._peak_rss / mb if self._rss0 is not None else None,

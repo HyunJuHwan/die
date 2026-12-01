@@ -1,0 +1,237 @@
+"""`docintel ocr ...` — DocOCR v0.1 commands (ML environment).
+
+    docintel ocr run FILE [--device cpu|cuda] [--rec ko|en] [--format text|json|udr]
+                          [--debug-dir DIR] [--gt-sample DATASET:ID]
+    docintel ocr inspect-models            tensor shapes, opsets, dictionary, decoder type
+    docintel ocr dataset build --name smoke|doclaynet_en|kdoc_ko|all
+    docintel ocr bench --datasets ... --systems ... [--repeat 3] [--limit N]
+    docintel ocr report RUN_DIR [--out FILE]
+    docintel ocr profile [--out FILE]
+    docintel ocr parity [--out FILE]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from document_intelligence.evaluation.metrics.ocr import GTLineBox
+
+
+def _cmd_run(args: argparse.Namespace) -> int:
+    from document_intelligence.pipeline.dococr import (
+        REC_MODELS,
+        DocOCRConfig,
+        DocOCREngine,
+        build_document,
+        load_pages,
+    )
+
+    cfg = DocOCRConfig(device=args.device, rec_model_id=REC_MODELS[args.rec],
+                       decoder=args.decoder, det_limit_type=args.det_limit_type,
+                       det_limit_side_len=args.det_limit_side_len)
+    eng = DocOCREngine(cfg)
+    eng.load()
+    path = Path(args.file)
+    pages = load_pages(path, dpi=args.dpi)
+    results = []
+    for i, (img, _) in enumerate(pages):
+        res = eng.ocr_image(img, debug=bool(args.debug_dir))
+        results.append(res)
+        if args.debug_dir:
+            from document_intelligence.devtools.ocr_debug import save_debug_bundle
+
+            gt = None
+            if args.gt_sample:
+                gt = _gt_for(args.gt_sample)
+            save_debug_bundle(Path(args.debug_dir) / f"page{i:03d}", img, res, gt)
+    if args.format == "text":
+        sys.stdout.write("\n\n".join(r.text for r in results) + "\n")
+    elif args.format == "json":
+        print(json.dumps({"engine": eng.describe(), "pages": [{
+            "size": [r.width, r.height], "timings_ms": r.timings_ms,
+            "lines": [{"quad": ln.quad.round(1).tolist(), "text": ln.text,
+                       "det_score": round(ln.det_score, 4), "rec_score": round(ln.rec_score, 4)}
+                      for ln in r.lines]} for r in results]}, ensure_ascii=False, indent=1))
+    else:
+        from document_intelligence.core.ingest.guard import inspect_file
+
+        info = inspect_file(path)
+        doc = build_document(results, sha256=info.sha256, media_type=info.media_type,
+                             size_bytes=info.size_bytes, page_sizes_pt=[s for _, s in pages],
+                             engine=eng)
+        print(doc.model_dump_json(indent=1))
+    return 0
+
+
+def _gt_for(spec: str) -> list[GTLineBox]:
+    from document_intelligence.evaluation.ocr_data import load_samples
+
+    ds, sid = spec.split(":", 1)
+    s = next(x for x in load_samples(ds) if x.id == sid)
+    from document_intelligence.evaluation.metrics.ocr import GTLineBox
+
+    return [GTLineBox(g["quad"], g["text"], g.get("axis_aligned", True)) for g in
+            (s.gt_lines or [])]
+
+
+def _cmd_inspect(args: argparse.Namespace) -> int:
+    from document_intelligence.adapters.ocr.ppocr_onnx import PPOCRDetector, PPOCRRecognizer
+
+    out = []
+    det = PPOCRDetector(device="cpu")
+    det.load()
+    out.append({"model": det.model_id, "revision": det.record.revision,
+                "io": _io(det.io), "db_params": vars(det.params),
+                "normalize": {"mean": det.mean, "std": det.std, "scale": det.scale}})
+    for mid in ("ppocr.v5.korean_mobile_rec", "ppocr.v5.en_mobile_rec"):
+        rec = PPOCRRecognizer(mid, device="cpu")
+        rec.load()
+        out.append({"model": mid, "revision": rec.record.revision, "io": _io(rec.io),
+                    "info": vars(rec.info) if rec.info else None})
+    print(json.dumps(out, ensure_ascii=False, indent=1, default=str))
+    return 0
+
+
+def _io(io: object) -> object:
+    return {"inputs": [vars(t) for t in io.inputs],  # type: ignore[attr-defined]
+            "outputs": [vars(t) for t in io.outputs]}  # type: ignore[attr-defined]
+
+
+def _cmd_dataset(args: argparse.Namespace) -> int:
+    from document_intelligence.evaluation.ocr_data import BUILDERS, dataset_card
+
+    names = list(BUILDERS) if args.name == "all" else [args.name]
+    for n in names:
+        BUILDERS[n](args.dpi)
+        print(json.dumps(dataset_card(n), ensure_ascii=False))
+    return 0
+
+
+def _cmd_bench(args: argparse.Namespace) -> int:
+    from document_intelligence.evaluation.ocr_bench import run_ocr_benchmark
+
+    out = run_ocr_benchmark(args.datasets.split(","), args.systems.split(","),
+                            repeat=args.repeat, limit=args.limit,
+                            log=lambda m: print(m, file=sys.stderr))
+    print(out)
+    return 0
+
+
+def _cmd_report(args: argparse.Namespace) -> int:
+    from document_intelligence.evaluation.ocr_report import render_report
+
+    md = render_report(*[Path(x) for x in args.run_dir])
+    if args.out:
+        Path(args.out).write_text(md, encoding="utf-8")
+    else:
+        sys.stdout.write(md)
+    return 0
+
+
+def _cmd_rescore(args: argparse.Namespace) -> int:
+    from document_intelligence.evaluation.ocr_bench import rescore_run
+
+    for d in args.run_dir:
+        print(json.dumps({"run": Path(d).name, **rescore_run(Path(d), args.reason)}))
+    return 0
+
+
+def _cmd_profile(args: argparse.Namespace) -> int:
+    from document_intelligence.evaluation.ocr_profile import run_profile
+
+    res = run_profile(pages=args.pages, log=lambda m: print(m, file=sys.stderr))
+    text = json.dumps(res, ensure_ascii=False, indent=1, default=str)
+    if args.out:
+        Path(args.out).write_text(text, encoding="utf-8")
+    print(text)
+    return 0
+
+
+def _cmd_coldstart(args: argparse.Namespace) -> int:
+    from document_intelligence.evaluation.ocr_coldstart import run_coldstart
+
+    res = run_coldstart(Path(args.image), args.systems.split(","), repeat=args.repeat)
+    text = json.dumps(res, ensure_ascii=False, indent=1)
+    if args.out:
+        Path(args.out).write_text(text, encoding="utf-8")
+    print(text)
+    return 0
+
+
+def _cmd_parity(args: argparse.Namespace) -> int:
+    from document_intelligence.evaluation.ocr_parity import run_parity
+
+    res = run_parity(pages_per_dataset=args.pages)
+    text = json.dumps(res, ensure_ascii=False, indent=1)
+    if args.out:
+        Path(args.out).write_text(text, encoding="utf-8")
+    print(text)
+    return 0
+
+
+def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    o = sub.add_parser("ocr", help="DocOCR v0.1: ONNX detection + recognition (ML env)")
+    osub = o.add_subparsers(dest="ocr_cmd", required=True)
+
+    r = osub.add_parser("run", help="OCR an image or PDF")
+    r.add_argument("file")
+    r.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
+    r.add_argument("--rec", choices=["ko", "en"], default="ko")
+    r.add_argument("--decoder", choices=["greedy", "beam"], default="greedy")
+    r.add_argument("--det-limit-type", choices=["min", "max", "resize_long"], default="min")
+    r.add_argument("--det-limit-side-len", type=int, default=64)
+    r.add_argument("--dpi", type=float, default=200.0)
+    r.add_argument("--format", choices=["text", "json", "udr"], default="text")
+    r.add_argument("--debug-dir")
+    r.add_argument("--gt-sample", help="DATASET:ID of an OCR eval sample for 08_gt_compare")
+    r.set_defaults(func=_cmd_run)
+
+    i = osub.add_parser("inspect-models", help="tensor/dictionary analysis of the models")
+    i.set_defaults(func=_cmd_inspect)
+
+    d = osub.add_parser("dataset", help="OCR evaluation sets")
+    dsub = d.add_subparsers(dest="ocr_dataset_cmd", required=True)
+    b = dsub.add_parser("build")
+    b.add_argument("--name", choices=["smoke", "doclaynet_en", "kdoc_ko", "all"],
+                   default="all")
+    b.add_argument("--dpi", type=float, default=200.0)
+    b.set_defaults(func=_cmd_dataset)
+
+    be = osub.add_parser("bench", help="accuracy + latency + resources on OCR eval sets")
+    be.add_argument("--datasets", default="smoke,doclaynet_en,kdoc_ko")
+    be.add_argument("--systems", default="dococr-cpu,dococr-cuda")
+    be.add_argument("--repeat", type=int, default=3)
+    be.add_argument("--limit", type=int)
+    be.set_defaults(func=_cmd_bench)
+
+    rp = osub.add_parser("report", help="markdown report for an `ocr bench` run")
+    rp.add_argument("run_dir", nargs="+")
+    rp.add_argument("--out")
+    rp.set_defaults(func=_cmd_report)
+
+    rs = osub.add_parser("rescore", help="recompute metrics of finished runs (no inference)")
+    rs.add_argument("run_dir", nargs="+")
+    rs.add_argument("--reason", required=True)
+    rs.set_defaults(func=_cmd_rescore)
+
+    pf = osub.add_parser("profile", help="stage / runtime profiling experiments")
+    pf.add_argument("--pages", type=int, default=6)
+    pf.add_argument("--out")
+    pf.set_defaults(func=_cmd_profile)
+
+    cs = osub.add_parser("coldstart", help="fresh-process cold start per system")
+    cs.add_argument("--image", required=True)
+    cs.add_argument("--systems", default="dococr-cpu,dococr-cuda,paddleocr-ref-cpu")
+    cs.add_argument("--repeat", type=int, default=3)
+    cs.add_argument("--out")
+    cs.set_defaults(func=_cmd_coldstart)
+
+    pa = osub.add_parser("parity", help="component parity vs official PaddleX (.venv-ref)")
+    pa.add_argument("--pages", type=int, default=3)
+    pa.add_argument("--out")
+    pa.set_defaults(func=_cmd_parity)

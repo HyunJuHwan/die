@@ -96,6 +96,9 @@ def _cmd_regression(args: argparse.Namespace) -> int:
 
 
 def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    from document_intelligence.cli import ocr
+
+    ocr.register(sub)
     p = sub.add_parser("parse", help="parse a PDF (current scope: native fast path only)")
     p.add_argument("file")
     p.add_argument("--format", choices=["json", "markdown", "text"], default="json")
