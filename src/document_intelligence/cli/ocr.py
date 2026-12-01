@@ -156,6 +156,28 @@ def _cmd_compare(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_receval(args: argparse.Namespace) -> int:
+    from document_intelligence.evaluation import ocr_profiles as op
+    from document_intelligence.evaluation.measure_lock import measurement_lock
+    from document_intelligence.evaluation.ocr_recog_eval import evaluate
+
+    if args.profile in op.SEALED_PROFILES:
+        raise SystemExit("blind profile is sealed")
+    data = op.load_profile(args.profile)
+    if args.datasets:
+        data = {d: v for d, v in data.items() if d in args.datasets.split(",")}
+    if args.profile in op.LOGGED_PROFILES:
+        if not args.purpose:
+            raise SystemExit("--purpose is required for this profile (access is logged)")
+        op.log_heldout_access(args.profile, "receval", args.purpose, ["receval"])
+    with measurement_lock(f"ocr receval {args.profile}"):
+        out = evaluate(data, op.profile_groups(args.profile), device=args.device,
+                       jitter=args.jitter, rec_batch_size=args.rec_batch,
+                       log=lambda m: print(m, file=sys.stderr))
+    print(out)
+    return 0
+
+
 def _cmd_lock(args: argparse.Namespace) -> int:
     from document_intelligence.evaluation.measure_lock import status
 
@@ -189,9 +211,11 @@ def _cmd_rescore(args: argparse.Namespace) -> int:
 
 
 def _cmd_profile(args: argparse.Namespace) -> int:
+    from document_intelligence.evaluation.measure_lock import measurement_lock
     from document_intelligence.evaluation.ocr_profile import run_profile
 
-    res = run_profile(pages=args.pages, log=lambda m: print(m, file=sys.stderr))
+    with measurement_lock("ocr profile"):
+        res = run_profile(pages=args.pages, log=lambda m: print(m, file=sys.stderr))
     text = json.dumps(res, ensure_ascii=False, indent=1, default=str)
     if args.out:
         Path(args.out).write_text(text, encoding="utf-8")
@@ -279,6 +303,15 @@ def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     cp.add_argument("--n-boot", type=int, default=10_000)
     cp.add_argument("--seed", type=int, default=20261201)
     cp.set_defaults(func=_cmd_compare)
+
+    re_ = osub.add_parser("receval", help="recognition-only eval on GT crops (+ jitter)")
+    re_.add_argument("--profile", default="legacy_full")
+    re_.add_argument("--datasets", help="comma list (default: all with line boxes)")
+    re_.add_argument("--device", choices=["cpu", "cuda"], default="cuda")
+    re_.add_argument("--jitter", type=int, default=0, help="px; 0 = no jitter")
+    re_.add_argument("--rec-batch", type=int, default=1)
+    re_.add_argument("--purpose")
+    re_.set_defaults(func=_cmd_receval)
 
     lk = osub.add_parser("lock-status", help="measurement lock state")
     lk.set_defaults(func=_cmd_lock)

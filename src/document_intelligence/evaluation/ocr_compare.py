@@ -127,3 +127,37 @@ def compare(a_spec: str, b_spec: str, dataset: str, metric: str, profile: str = 
             "lower_is_better": lower_better, "profile_for_groups": profile,
             "pages_paired": len(g), "pages_only_in_a": only_a, "pages_only_in_b": only_b,
             "pages_skipped": skipped, "clusters": cluster_sizes(g), **res}
+
+
+def diff_runs(run_a: Path, sys_a: str, run_b: Path, sys_b: str | None = None
+              ) -> dict[str, Any]:
+    """Prediction-level reproducibility of two runs of (nominally) the same system: per
+    dataset, pages whose predicted lines (text + quad, rounded to 1e-3 px) are identical,
+    pages whose v0.1 metrics are identical, and the largest quad coordinate difference."""
+    _, ra = _load_rows(f"{run_a}:{sys_a}")
+    _, rb = _load_rows(f"{run_b}:{sys_b or sys_a}")
+    out: dict[str, Any] = {}
+    for ds in sorted({k[0] for k in ra} & {k[0] for k in rb}):
+        keys = sorted(k for k in ra.keys() & rb.keys() if k[0] == ds)
+        same_text = same_pred = same_metric = 0
+        max_dq = 0.0
+        text_diff_pages: list[str] = []
+        for k in keys:
+            pa, pb = ra[k]["pred"], rb[k]["pred"]
+            ta, tb = [p["text"] for p in pa], [p["text"] for p in pb]
+            same_text += int(ta == tb)
+            if ta != tb:
+                text_diff_pages.append(k[1])
+            if len(pa) == len(pb):
+                dq = max((abs(x - y) for p, q in zip(pa, pb, strict=True)
+                          for c, d in zip(p["quad"], q["quad"], strict=True)
+                          for x, y in zip(c, d, strict=True)), default=0.0)
+                max_dq = max(max_dq, dq)
+                same_pred += int(ta == tb and dq < 1e-3)
+            ma = {kk: v for kk, v in ra[k]["metrics"].items() if kk != "ext"}
+            mb = {kk: v for kk, v in rb[k]["metrics"].items() if kk != "ext"}
+            same_metric += int(ma == mb)
+        out[ds] = {"pages": len(keys), "same_text": same_text, "same_pred": same_pred,
+                   "same_v01_metrics": same_metric, "max_quad_abs_diff_px": max_dq,
+                   "text_diff_pages": text_diff_pages[:20]}
+    return out
