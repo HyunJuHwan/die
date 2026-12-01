@@ -51,13 +51,34 @@ def build_manifest(root: Path, prefix: str | None = None) -> dict[str, object]:
             "entries": files}
 
 
+def safe_target(base: Path, rel: str) -> Path:
+    """``base / rel`` for a manifest path, refusing anything that could leave ``base``:
+    absolute paths, drive letters / UNC, backslashes, ``..`` or empty components (review C2).
+    The resolved target must lie under the resolved ``base``."""
+    from pathlib import PurePosixPath, PureWindowsPath
+
+    if not rel or "\\" in rel or ":" in rel or rel.startswith("/"):
+        raise ValueError(f"unsafe manifest path {rel!r}")
+    if PureWindowsPath(rel).drive or PureWindowsPath(rel).root:
+        raise ValueError(f"unsafe manifest path {rel!r}")
+    parts = PurePosixPath(rel).parts
+    if any(x in ("", ".", "..") for x in parts) or rel != PurePosixPath(rel).as_posix():
+        raise ValueError(f"unsafe manifest path {rel!r}")
+    target = (base / Path(*parts)).resolve()
+    if not target.is_relative_to(base.resolve()):
+        raise ValueError(f"manifest path {rel!r} resolves outside {base}")
+    return target
+
+
 def verify(manifest: dict[str, object], root: Path) -> dict[str, list[str]]:
     entries = manifest["entries"]
     assert isinstance(entries, list)  # noqa: S101
     want = {e["path"]: e for e in entries}
+    for rel in want:  # validate every path before touching the file system
+        safe_target(root, rel)
     res: dict[str, list[str]] = {"ok": [], "missing": [], "changed": [], "extra": []}
     for rel, e in want.items():
-        p = root / rel
+        p = safe_target(root, rel)
         if not p.is_file():
             res["missing"].append(rel)
         elif p.stat().st_size != e["bytes"] or sha256_file(p) != e["sha256"]:
@@ -111,10 +132,15 @@ def main(argv: list[str] | None = None) -> int:
         if why:
             print(f"refused: {why}", file=sys.stderr)
             return 2
-        for e in man["entries"]:
-            dst = a.dest / e["path"]
+        try:
+            pairs = [(safe_target(a.root, e["path"]), safe_target(a.dest, e["path"]))
+                     for e in man["entries"]]
+        except ValueError as e:
+            print(f"refused: {e}", file=sys.stderr)
+            return 2
+        for src, dst in pairs:
             dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(a.root / e["path"], dst)
+            shutil.copy2(src, dst)
         res = verify(man, a.dest)
     else:
         res = verify(man, a.root)
