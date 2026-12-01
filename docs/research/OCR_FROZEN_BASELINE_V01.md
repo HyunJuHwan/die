@@ -3,7 +3,11 @@
 - 트랙: Evaluation
 - 상태: 완료. Stage B 이후 모든 비교의 기준이다
 - 관련 코드: `evaluation/ocr_bench.py`, `evaluation/baseline_meta.py`, `evaluation/ocr_compare.py` (`diff_runs`, `compare`)
-- 관련 run (원자료 `evaluation/reports/raw/`, git 제외, 해시 목록 `evaluation/reports/raw_manifests/`):
+- **Frozen Baseline 기준 run** (모두 깨끗한 트리, `baseline_eligible=true`, 원자료 `evaluation/reports/raw/`, git 제외, 해시 목록 `evaluation/reports/raw_manifests/`):
+  - DocOCR CPU / CPU-t8: `ocr-20261201T060909Z-0814ea` (harness `0915e9b`)
+  - DocOCR CUDA: `ocr-20261201T052919Z-0c3925` (harness `ea26be0`)
+  - 공식 PaddleOCR GPU: `ocr-20261201T053957Z-41069a` (harness `86f55a1`)
+- 보조 run:
   - `ocr-20261201T044834Z-5a7813`: DocOCR CPU / CPU-t8 / CUDA, legacy_full, repeat 3. segment 0은 깨끗한 트리(harness `b2a6c1b`)에서 잤다. 공식 GPU 재시도 segment 1은 dirty 트리에서 잤다(아래 §6)
   - `ocr-20261201T052919Z-0c3925`: 공식 GPU + DocOCR CUDA, 깨끗한 트리(harness `ea26be0`), repeat 3. run 간 변동 측정용
   - `ocr-20261201T053957Z-41069a`: 공식 GPU, 깨끗한 트리(harness `86f55a1`), repeat 3. 공식 GPU의 런타임 메타데이터가 들어간 최종 기준
@@ -22,7 +26,7 @@
 |---|---|
 | OCR Engine Baseline Commit | 알고리즘 코드는 `e337daa`(= v0.1 커밋 `07e77b9`·`2bc1bf2`·`a59ffe7` 이후 엔진 경로 변경 없음) |
 | 엔진 경로의 e337daa 이후 diff | `pipeline/dococr.py` +54줄(`describe()`·`_baseline_describe()` 메타데이터만, 삭제 0). `ocr/`, `adapters/ocr/`, `runtime/`, `configs/models*` 변경 없음. run.json의 `engine_commit`은 이 메타데이터 커밋 `0ef777a`를 가리킨다 |
-| Evaluation Harness Commit | `b2a6c1b`(DocOCR 3종), `ea26be0`·`86f55a1`(GPU 재측정) |
+| Evaluation Harness Commit | `0915e9b`(DocOCR CPU 2종), `ea26be0`(DocOCR CUDA), `86f55a1`(공식 GPU). 보조 run `5a7813`은 `b2a6c1b` |
 | 모델 | PP-OCRv5 mobile det `e6f4fa85`, korean rec `5c6f574b`. 파일 SHA-256: det onnx `a4319856…`, det yml `98069072…`, rec onnx `92f0b778…`, rec yml `f757fa1c…` (로드 시 전수 검증) |
 | 사전 | SHA-256 `2adda93b…`(11,947 클래스: blank + inference.yml 순서 + space). rec 출력은 프레임별 softmax 확률(합 1, 로드 시 확인) → **logit이 아니라 확률**이다(승인 §5 확인 사항) |
 | 데이터 | 프로필 `legacy_full`(112페이지, 이미지·GT SHA-256 검증), samples.jsonl은 v0.1과 같은 파일 |
@@ -41,13 +45,13 @@
 
 | 비교 | smoke 24 | DocLayNet 40 | KDoc 48 | 좌표 최대 차 |
 |---|---|---|---|---|
-| DocOCR CPU: v0.1(`e157b0`) → Frozen | 24/24 | 40/40 | 48/48 | 0 px |
-| DocOCR CPU-t8: v0.1 → Frozen | 24/24 | 40/40 | 48/48 | 0 px |
-| DocOCR CUDA: v0.1 → Frozen | 24/24 | 40/40 | 48/48 | 0 px |
-| DocOCR CUDA: v0.1 리뷰 재측정(`a072bb`) → Frozen | 24/24 | 40/40 | 48/48 | 0 px |
-| DocOCR CUDA: Frozen → 두 번째 run(`0c3925`) | 24/24 | 40/40 | 48/48 | 0 px |
+| DocOCR CPU: v0.1(`e157b0`) → Frozen(`5a7813`, `0814ea` 각각) | 24/24 | 40/40 | 48/48 | 0 px |
+| DocOCR CPU-t8: v0.1 → Frozen(`5a7813`, `0814ea` 각각) | 24/24 | 40/40 | 48/48 | 0 px |
+| DocOCR CUDA: v0.1 → 보조(`5a7813`) | 24/24 | 40/40 | 48/48 | 0 px |
+| DocOCR CUDA: v0.1 리뷰 재측정(`a072bb`) → 보조(`5a7813`) | 24/24 | 40/40 | 48/48 | 0 px |
+| DocOCR CUDA: 보조(`5a7813`) → Frozen(`0c3925`) | 24/24 | 40/40 | 48/48 | 0 px |
 | 공식 GPU: v0.1(`9c9144`, `18c757`) → 재측정(`0c3925`) | 24/24 | 40/40 | 48/48 | 0 px |
-| (참고) Frozen CPU vs CUDA | 텍스트 24/24, 좌표 23/24 | 텍스트 40/40, 좌표 33/40 | 텍스트 48/48, 좌표 42/48 | 최대 3.04 px |
+| (참고) 보조 run의 CPU vs CUDA | 텍스트 24/24, 좌표 23/24 | 텍스트 40/40, 좌표 33/40 | 텍스트 48/48, 좌표 42/48 | 최대 3.04 px |
 
 - **결론**: 커밋된 엔진은 v0.1 예측을 그대로 재현한다. 따라서 v0.1의 모든 정확도 수치(R-007 §3)가 Frozen Baseline에서 그대로 성립한다. 평가 인프라 변경이 출력을 바꾸지 않았다.
 - CPU와 CUDA는 텍스트가 모두 같다. 다만 13개 페이지에서 박스 좌표가 최대 3.04 px 다르다(TF32가 꺼져 있어도 생긴다). 원인 후보는 cuDNN Conv 알고리즘의 부동소수점 합산 순서다. 이 차이가 확률 맵 임계값 근처의 픽셀을 바꾼 것으로 본다(**가설**, 미검증). 텍스트에는 영향이 없었다. 이것은 EXP-003의 CPU/GPU parity 항목으로 넘긴다.
@@ -80,45 +84,71 @@
 
 ## 4. 지연·처리량 (warm, 페이지당 repeat 3)
 
+CPU 2종은 Frozen 기준 run(`0814ea`)과 보조 run(`5a7813`, 괄호)을 함께 적는다.
+
 | 시스템 | 데이터셋 | v0.1 P50 / P95 (ms) | Frozen P50 / P95 (ms) | 처리량 v0.1 → Frozen (p/s) |
 |---|---|---|---|---|
-| DocOCR CPU | smoke | 1,879 / 2,094 | 1,912 / 2,235 | 0.554 → 0.544 |
-| | DocLayNet | 2,295 / 4,105 | 2,362 / 4,347 | 0.378 → 0.370 |
-| | KDoc | 2,474 / 5,447 | 2,610 / 5,699 | 0.339 → 0.324 |
-| DocOCR CPU-t8 | smoke | 1,001 / 1,604 | 1,259 / 1,573 | 1.018 → 0.819 |
-| | DocLayNet | 1,638 / 4,295 | 1,776 / 4,303 | 0.486 → 0.441 |
-| | KDoc | 2,096 / 6,101 | 2,208 / 5,568 | 0.375 → 0.383 |
-| DocOCR CUDA | smoke | 264 / 333 | 264 / 331 (2회차 264 / 329) | 3.88 → 3.86 (3.88) |
-| | DocLayNet | 565 / 1,603 | 571 / 1,627 (562 / 1,613) | 1.30 → 1.28 (1.30) |
-| | KDoc | 794 / 3,607 | 827 / 3,612 (795 / 3,542) | 0.871 → 0.843 (0.863) |
+| DocOCR CPU | smoke | 1,879 / 2,094 | 1,833 / 2,142 (1,912 / 2,235) | 0.554 → 0.559 (0.544) |
+| | DocLayNet | 2,295 / 4,105 | 2,357 / 4,296 (2,362 / 4,347) | 0.378 → 0.368 (0.370) |
+| | KDoc | 2,474 / 5,447 | 2,491 / 5,518 (2,610 / 5,699) | 0.339 → 0.332 (0.324) |
+| DocOCR CPU-t8 | smoke | 1,001 / 1,604 | 1,027 / 1,783 (1,259 / 1,573) | 1.018 → 0.974 (0.819) |
+| | DocLayNet | 1,638 / 4,295 | 1,511 / 3,600 (1,776 / 4,303) | 0.486 → 0.526 (0.441) |
+| | KDoc | 2,096 / 6,101 | 1,965 / 5,223 (2,208 / 5,568) | 0.375 → 0.407 (0.383) |
+| DocOCR CUDA | smoke | 264 / 333 | 264 / 329 (264 / 331) | 3.88 → 3.88 (3.86) |
+| | DocLayNet | 565 / 1,603 | 562 / 1,613 (571 / 1,627) | 1.30 → 1.30 (1.28) |
+| | KDoc | 794 / 3,607 | 795 / 3,542 (827 / 3,612) | 0.871 → 0.863 (0.843) |
 | 공식 GPU | smoke | 263 / 333 | 247 / 313 | 3.87 → 4.09 |
 | | DocLayNet | 501 / 1,402 | 499 / 1,413 | 1.49 → 1.49 |
 | | KDoc | 659 / 1,719 | 642 / 1,720 | 1.27 → 1.30 |
 
 - 공식 CPU(oneDNN 꺼짐, repeat 1)는 다시 재지 않았다(D4). R-007 수치를 참고로만 인용하고, 같은 조건의 속도 우위 주장에는 쓰지 않는다.
 - RapidOCR GPU는 측정하지 않았다(D2: 예산 초과, 가상환경 간 DLL 공유 금지). RapidOCR CPU는 v0.1 결과를 유지한다.
-- **DocOCR CUDA와 공식 GPU의 지연**: 같은 세션 조건에서 공식 GPU가 KDoc P50 기준 약 19–23% 빠르다(642 vs 795–827 ms). v0.1의 결론("공식 GPU가 빠르다")과 같다. DocOCR이 공식보다 빠르다는 주장은 GPU 경로에서 성립하지 않는다.
+- **DocOCR CUDA와 공식 GPU의 지연**: 같은 PC·같은 프로필에서 공식 GPU가 KDoc P50 기준 약 19–22% 빠르다(642 ms vs Frozen 795 ms, 보조 827 ms). v0.1의 결론("공식 GPU가 빠르다")과 같다. DocOCR이 공식보다 빠르다는 주장은 GPU 경로에서 성립하지 않는다.
 
 ### 4.1 변동 (Regression Threshold의 근거)
 
 | 측정 | 결과 |
 |---|---|
 | 같은 run 안 페이지별 3회 반복의 CV (중앙값 / p95) | CPU 3.1% / 7.9%, CPU-t8 3.2% / 9.6%, CUDA 1.7% / 5.9%, 공식 GPU 0.4% / 1.7% |
-| DocOCR CUDA run 간(Frozen → 2회차) 페이지 중앙값의 P50 | smoke +0.1%, DocLayNet −2.2%, KDoc −3.2% |
+| DocOCR CUDA run 간(보조 `5a7813` → Frozen `0c3925`) 페이지 중앙값의 P50 | smoke +0.1%, DocLayNet −2.2%, KDoc −3.2% |
 | DocOCR CUDA v0.1(2회) → v0.2(2회) | −3.4% ~ +2.6% |
-| DocOCR CPU v0.1 → Frozen | +1.1% ~ +7.3% |
-| DocOCR CPU-t8 v0.1 → Frozen | **+5.4% ~ +28.0%** (smoke 991 → 1,269 ms) |
+| DocOCR CPU v0.1 → Frozen(`0814ea`) / 보조(`5a7813`) → Frozen | −1.8% ~ +2.5% / −5.8% ~ +1.4% |
+| DocOCR CPU-t8 v0.1 → 보조(`5a7813`) / 보조 → Frozen(`0814ea`) | **+5.4% ~ +28.0%** / **−18.8% ~ −10.3%** |
 | 공식 GPU v0.1 → 재측정 | −5.0% ~ −1.1% |
 
-- CPU 8스레드의 변동이 가장 크다. 하이브리드 CPU(P-core 8 + E-core 12)에서 스레드 8개가 어느 코어에 배정되는지에 따라 달라지는 것으로 본다(**가설**). 측정 시점의 데스크톱 부하 차이도 섞인다. EXP-007은 스레드 설정을 판정하기 전에 같은 설정을 최소 2회 독립 run으로 재야 한다.
+- 같은 run 안의 반복 CV(Frozen `0814ea`): CPU 2.6% / p95 10.6%, CPU-t8 1.3% / 8.2%.
+- CPU 8스레드의 run 간 변동이 가장 크다. 하이브리드 CPU(P-core 8 + E-core 12)에서 스레드 8개가 어느 코어에 배정되는지에 따라 달라지는 것으로 본다(**가설**). 측정 시점의 데스크톱 부하 차이도 섞인다. EXP-007은 스레드 설정을 판정하기 전에 같은 설정을 최소 2회 독립 run으로 재야 한다.
 - 정확도는 run 간 변동이 **0**이다(결정적 추론, 예측 비트 동일). 따라서 정확도 회귀 기준은 표본(페이지) 불확실성만 반영한다.
+
+### 4.2 단계별 profiling (A-9, `ocr profile --pages 6`, `v02-stageA/ocr_profile_v02.json`)
+
+6페이지(smoke 2, DocLayNet 2, KDoc 2), warm 상태, 단계별 중앙값(ms)과 전체 대비 비율이다.
+
+| 단계 | CPU (기본 스레드) | CUDA |
+|---|---|---|
+| det_preprocess | 25.8 (1.1%) | 17.6 (3.6%) |
+| det_infer | 1,020 (43.4%) | 83.7 (16.9%) |
+| det_postprocess (binarize / contours / boxes) | 61.3 (2.6%) (3.8 / 4.9 / 53.9) | 36.8 (7.4%) (2.3 / 3.0 / 31.2) |
+| crop | 4.6 (0.2%) | 4.6 (0.9%) |
+| rec_preprocess | 20.1 (0.9%) | 10.0 (2.0%) |
+| rec_infer | 1,061 (45.2%) | 309.7 (**62.7%**) |
+| rec_decode (greedy) | 24.4 (1.0%) | 14.9 (3.0%) |
+| postprocess (NFC, dedupe, 읽기 순서) | 51.7 (2.2%) | 23.0 (4.7%) |
+| 합계 | 2,350 | 494 |
+
+- 전송(E4): det 입력 46.6 MB / 출력 15.5 MB, rec 입력 3.2 MB / 출력 32.8 MB(N×T×11,947 확률). H2D+D2H는 det 7.1 ms, rec 6.2 ms다. 전송 비중 추정은 det 7%, rec 8%다. IOBinding(장치 출력)은 det 85 → 79 ms, rec 44 → 41 ms였다.
+- EP 배치(E10, ORT profiler): det 커널 840/840이 CUDA. rec는 2,128개 중 56개(shape 연산)가 CPU에 있고 memcpy 노드는 0이다. Conv가 det GPU 시간의 73%, rec의 65%를 차지한다.
+- cold process(E1): CUDA 세션 생성은 det 410 ms, rec 792 ms다. 첫 실행은 det 344 ms, rec 144 ms다(cuDNN EXHAUSTIVE 알고리즘 탐색 포함). 두 번째 실행부터 det 18 ms, rec 16 ms다.
+- CPU 스레드(E7, KDoc 최대 페이지 1장, 중앙값 total): 기본(자동) 2,332 / 4 2,111 / 8 1,856 / **12 1,787** / 16 1,985 / 20 2,275 / 28 2,816 ms.
+  - v0.1에서는 8이 최적이었지만 이번에는 12였다. CPU-t8의 run 간 변동이 크다는 §4.1 결과와 같은 맥락이다. EXP-007은 스레드 수를 여러 번 재서 분포로 판정한다.
+- 디코딩(E9): greedy 0.32 ms/줄, prefix beam(폭 8) 10.3 ms/줄(약 32배). 120줄 중 119줄은 결과가 같았다. 선택적 beam(H4-1)의 비용 근거다.
 
 ## 5. VRAM·RAM
 
 | 시스템 | 데이터셋 순서 | Peak VRAM Δ (시스템 로드 전 기준, 데이터셋별 / run 최대) |
 |---|---|---|
 | DocOCR CUDA v0.1 | smoke → DLN → KDoc | 2,790 / 2,822 / 4,840 MB, 최대 4,840 MB |
-| DocOCR CUDA Frozen | DLN → KDoc → smoke | 2,436 / 4,837 / 4,639 MB, 최대 4,837 MB (2회차 4,746 MB) |
+| DocOCR CUDA Frozen(`0c3925`) / 보조(`5a7813`) | DLN → KDoc → smoke | 2,439 / 4,746 / 4,743 MB, 최대 4,746 MB / 2,436 / 4,837 / 4,639 MB, 최대 4,837 MB |
 | 공식 GPU | DLN → KDoc → smoke | 958–1,134 / 1,607–1,702 / 793–837 MB |
 
 - 측정 순서가 바뀌면 데이터셋별 peak도 바뀐다. 프로필 실행은 데이터셋 이름순(DLN → KDoc → smoke)이라 smoke가 KDoc 뒤에 온다. 그래서 smoke의 peak가 2.8 GB에서 4.6 GB로 커졌다.
@@ -135,9 +165,8 @@
 | – | 하위 프로세스 시스템의 메타데이터(Paddle 버전 등)가 run.json에서 빠지는 버그, 전원 구성 이름 디코딩 오류 발견 | 수정(`86f55a1`, 재현 테스트). 최종 공식 GPU 기준 run은 `41069a` |
 | – | Stage A 중 SAC 차단 추가 1건: `.venv\Scripts\mypy.exe` 실행 차단(2회 연속) | `python -m mypy`로 실행(같은 패키지, shim 우회). 기록 |
 
-- segment 0(DocOCR 3종)의 메타데이터는 버그로 덮어써졌다. 측정 시작 직전 `git status --short`가 비어 있었다는 것은 작업 기록으로 확인했다. 그러나 그 기록은 run.json 안에 남아 있지 않다. 그래서 DocOCR CPU / CPU-t8 run(`5a7813`)은 `baseline_eligible`이 거짓으로 기록되어 있다.
-  - 정확도는 영향을 받지 않는다. 예측이 v0.1과 비트 단위로 같고, 깨끗한 run(`0c3925`)의 DocOCR CUDA와도 같다.
-  - CPU 지연을 깨끗한 트리에서 다시 잴지는 독립 리뷰의 판단에 맡긴다. CPU 2종을 다시 재는 데 약 25분이 걸린다.
+- 보조 run `5a7813` segment 0의 메타데이터는 버그로 덮어써졌다. 측정 시작 직전 `git status --short`가 비어 있었다는 것은 작업 기록으로만 확인된다. 그래서 그 run은 `baseline_eligible=false`로 남아 있다.
+  - 이 문제를 없애려고 DocOCR CPU 2종을 깨끗한 트리에서 다시 쟀다(`0814ea`, eligible). 예측은 v0.1과 비트 단위로 같았다. Frozen 기준 run은 `0814ea`(CPU), `0c3925`(CUDA), `41069a`(공식 GPU)다.
 
 ## 7. Regression Threshold (Stage A 확정, 실험 결과를 보기 전)
 
@@ -154,7 +183,6 @@
 - 데스크톱 GPU 앱(24개 프로세스, 약 1.2–1.3 GB)을 켠 채로 쟀다. 사용자 앱 종료는 요청하지 않았다.
 - 지연은 같은 PC의 단일 세션 측정이다. 열 상태와 백그라운드 부하를 통제하지 않았다.
 - 공식 GPU의 TF32·cuDNN 수학 모드는 미확인이다.
-- CPU 2종의 Frozen run은 메타데이터 버그 때문에 `baseline_eligible=false`로 기록되어 있다(§6).
 
 ## 9. 설명 체크리스트
 

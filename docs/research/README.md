@@ -25,6 +25,10 @@
 | R-005 | [OCR_PIPELINE.md](OCR_PIPELINE.md), [TEXT_RECOGNITION.md](TEXT_RECOGNITION.md): 파이프라인 해부, crop, 인식 입력·배치 | R-OCR | ✅ v0.1 | `pipeline/dococr.py`, `ocr/crop.py`, `adapters/ocr/` |
 | R-006 | [ONNX_RUNTIME.md](ONNX_RUNTIME.md): 세션, EP 선택과 실제 배치, 단계별 프로파일링 | R-NAT | ✅ v0.1 측정 | `runtime/onnx_session.py`, `evaluation/ocr_profile.py` |
 | R-007 | [OCR_BASELINE_REPORT.md](OCR_BASELINE_REPORT.md): DocOCR vs 공식 PaddleOCR(CPU/GPU) vs RapidOCR vs Tesseract, Baseline 고정 | Evaluation | ✅ v0.1 | `evaluation/ocr_bench.py`, `ocr_parity.py` |
-| R-008 | [COMPETITIVE_RESEARCH.md](COMPETITIVE_RESEARCH.md): 경쟁·참고 프로젝트 조사, RapidOCRLite parity 연구, 비교 설계 | Research | ✅ v0.1 조사 | `benchmarks/third_party/` |
+| R-008 | [COMPETITIVE_RESEARCH.md](COMPETITIVE_RESEARCH.md): 경쟁·참고 프로젝트 조사, RapidOCRLite parity 연구, 비교 설계 | Research | ✅ v0.1 조사, v0.2 Stage A 보강(§9) | `benchmarks/third_party/` |
+| R-009 | [OCR_EVALUATION_PROTOCOL.md](OCR_EVALUATION_PROTOCOL.md): v0.2 평가 프로토콜 — 데이터 5역할, 근접 중복 가족 분할, 지표 v0.2, 문서 그룹 bootstrap·MDE, 재현 인프라 (ADR-0013) | Evaluation | ✅ v0.2 Stage A | `evaluation/ocr_profiles.py`, `metrics/ocr_ext.py`, `stats.py` |
+| R-010 | [OCR_FROZEN_BASELINE_V01.md](OCR_FROZEN_BASELINE_V01.md): 깨끗한 커밋에서 다시 잰 v0.1 Frozen Baseline, 재현성, 변동, Regression Threshold | Evaluation | ✅ v0.2 Stage A | `evaluation/ocr_bench.py`, `baseline_meta.py` |
+| R-011 | [OCR_ERROR_ANALYSIS.md](OCR_ERROR_ANALYSIS.md): 실제 오류 분포(공백·사전·기호), GT-crop jitter, 품질, VRAM 분해, 연구 우선순위 | R-OCR | ✅ v0.2 Stage A | `evaluation/ocr_error_analysis.py`, `ocr_recog_eval.py`, `ocr_vram.py` |
+| – | [OSS_CONTRIBUTION_CANDIDATES.md](OSS_CONTRIBUTION_CANDIDATES.md): 오픈소스 기여 후보(외부 활동 없음, 승인 필요) | Research | 📝 목록 | – |
 
 DocOCR v0.1 문서(R-003~R-008)는 요구사항에서 정한 파일명(`OCR_PIPELINE.md` 등)을 쓴다. 내용은 TEMPLATE.md 구조를 따른다.
