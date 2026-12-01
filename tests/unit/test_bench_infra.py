@@ -176,7 +176,8 @@ class _FakeSystem:
         return 1.0
 
     def describe(self) -> dict[str, Any]:
-        return {"system": "fake"}
+        # like the subprocess systems: some metadata is only known after running
+        return {"system": "fake", **({"child_meta": "seen"} if self.calls else {})}
 
     def run_pages(self, samples: list[Any], repeat: int) -> dict[str, Any]:
         from document_intelligence.evaluation.metrics.ocr import PredLineBox
@@ -255,6 +256,7 @@ def test_bench_checkpoint_resume_and_segments(toy_env: dict[str, Any]) -> None:
     res = summ["results"]["fake"]["toy"]["all"]
     assert res["missing_ids"] == [] and res["pages_processed"] == 3
     assert res["latency_rows"]["segments"] == [0, 1]
+    assert run["systems"]["fake"]["child_meta"] == "seen"  # describe() after running
 
 
 def test_bench_segments_in_different_env_are_not_merged(toy_env: dict[str, Any],

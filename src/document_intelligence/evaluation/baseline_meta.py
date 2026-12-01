@@ -164,8 +164,40 @@ def _cpu_load(seconds: float = 1.0) -> float | None:
         return None
 
 
+def _power_scheme() -> dict[str, str] | None:
+    """Active Windows power scheme: GUID (stable) + name decoded with the console code page
+    (powercfg prints localised text in the OEM code page, e.g. cp949)."""
+    if sys.platform != "win32":
+        return None
+    import re
+
+    try:
+        r = subprocess.run(["powercfg", "/getactivescheme"], capture_output=True,  # noqa: S607
+                           timeout=10, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    raw = r.stdout
+    text = None
+    for enc in ("utf-8", "cp949", "mbcs"):
+        try:
+            text = raw.decode(enc)
+            break
+        except (UnicodeDecodeError, LookupError):
+            continue
+    text = text or raw.decode("utf-8", "replace")
+    m = re.search(r"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\s*\((.*)\)",
+                  text, re.I)
+    known = {"381b4222-f694-41f0-9685-ff5bb260df2e": "Balanced",
+             "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c": "High performance",
+             "a1841308-3541-4fab-bc81-f71556f20b4a": "Power saver"}
+    if not m:
+        return {"raw": text.strip()}
+    guid = m.group(1).lower()
+    return {"guid": guid, "name": m.group(2).strip(), "standard_name": known.get(guid, "custom")}
+
+
 def hardware_info() -> dict[str, Any]:
-    power = _run("powercfg", "/getactivescheme") if sys.platform == "win32" else None
+    power = _power_scheme()
     return {"cpu": _cpu_name(), "logical_cpus": os.cpu_count(), "ram_total_gb": _ram_total_gb(),
             "os": platform.platform(), "power_scheme": power,
             "smart_app_control": _sac_state()}

@@ -722,7 +722,9 @@ def _run_system(sname: str, data: dict[str, list[OCRSample]], done: set[tuple[st
         if to_run:
             sys_meta["resources"][dname] = {**_resources(mon), "segment": segment,
                                             "pages_timed": len(to_run)}
-    sys_meta.update(desc)
+    # describe() again after running: subprocess systems (official PaddleOCR, RapidOCR) only
+    # learn their versions / device / GPU memory from the child process output
+    sys_meta.update(system.describe())
     meta["systems"][sname] = sys_meta
     _write_json(out / "run.json", meta)
     del system
