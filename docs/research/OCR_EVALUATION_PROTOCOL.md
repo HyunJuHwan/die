@@ -189,7 +189,15 @@ v0.1 Baseline은 같은 112페이지를 오류 분석과 개선 방향 결정에
 
 ## 6. Regression Threshold
 
-A-8 재측정 결과로 정한다. 근거는 `OCR_FROZEN_BASELINE_V01.md` §5에 있다.
+A-8 재측정 결과로 정했다(2026-12-01, 실험 결과를 보기 전). 근거는 `OCR_FROZEN_BASELINE_V01.md` §4.1·§7에 있다.
+
+| 종류 | 기준 |
+|---|---|
+| 정확도 비열등 마진 δ | KDoc strict presence −2.0pt, DocLayNet aligned CER +0.3pt, smoke aligned CER +0.5pt(합성, 참고). paired 그룹 bootstrap 95% CI의 불리한 쪽 끝이 δ 안이면 비열등 |
+| 지연 P50 | CUDA +7%, CPU(기본 스레드) +15%, CPU-t8은 2회 독립 run 후 +30% |
+| 메모리 | run 최대 Peak VRAM Δ / Peak RSS +10%, 데이터셋 실행 순서 동일 |
+
+- 추론은 결정적이다. 같은 설정의 run 간 예측이 비트 단위로 같았다(112/112페이지). 그래서 정확도 δ는 페이지 표본의 불확실성만 반영한다. δ는 legacy MDE의 약 0.6배다.
 
 ## 7. 한계
 

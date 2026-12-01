@@ -12,6 +12,8 @@
 # - 검증: `.venv-ml\Scripts\docintel exp validate`
 version: 1
 updated: "2026-12-01"
+change_log:
+  - "2026-12-01 Stage A 오류 분석(docs/research/OCR_ERROR_ANALYSIS.md §8) 반영: D13 순서 유지, EXP-002에 누락 사례 사람 검토 단계, EXP-010에 H10-3 추가, regression threshold 확정"
 common:
   baseline_commit: "Frozen Baseline (docs/research/OCR_FROZEN_BASELINE_V01.md에 해시 기록)"
   model_revision: "PP-OCRv5 mobile det e6f4fa85 + korean_PP-OCRv5_mobile_rec 5c6f574b (configs/models.lock.json)"
@@ -19,10 +21,11 @@ common:
   hardware: "i7-14700F (20C/28T), 32 GB, RTX 3050 8 GB, Windows 11 (SAC on)"
   runtime: ".venv-ml: onnxruntime-gpu 1.32.0, opencv-python-headless 5.1, numpy (environment.packages in run.json)"
   statistics: "document-group paired bootstrap, 10,000 replicates, seed 20261201; MDE at alpha 0.05 / power 0.8"
+  # 확정 2026-12-01 (Stage A, 결과를 보기 전): docs/research/OCR_FROZEN_BASELINE_V01.md §7
   regression_threshold_default:
-    accuracy: "다른 데이터셋·언어 주 지표 악화의 paired CI 하한이 -1.0pt보다 낮으면 회귀(Stage A 변동 분석으로 확정, docs/research/OCR_EVALUATION_PROTOCOL.md §6)"
-    latency: "P50 +max(5%, Stage A 반복 측정 변동의 2배)"
-    memory: "Peak RSS/VRAM +10%"
+    accuracy: "비열등 마진 δ — KDoc strict presence -2.0pt, DocLayNet aligned CER +0.3pt(절대), smoke aligned CER +0.5pt(합성, 참고). paired 그룹 bootstrap 95% CI의 불리한 쪽 끝이 δ 안이면 비열등. 추론이 결정적이라 run 간 정확도 변동 0; δ ≈ 0.6 × legacy MDE"
+    latency: "P50 회귀 — CUDA +7%, CPU(기본 스레드) +15%, CPU-t8은 2회 독립 run 필수 후 +30% (Stage A run 간 변동의 약 2배)"
+    memory: "run 최대 Peak VRAM Δ / Peak RSS +10%, 데이터셋 실행 순서 동일"
 
 experiments:
   - id: EXP-003
@@ -103,7 +106,7 @@ experiments:
     priority: 4
     kind: [accuracy]
     status: planned
-    hypothesis: "H2-1 DB thresh / box_thresh / unclip 소규모 격자 탐색이 E2E를 올릴 수 있다(det H@0.5는 GT 단위 차이에 지배되어 주 지표가 아님)"
+    hypothesis: "H2-1 DB thresh / box_thresh / unclip 소규모 격자 탐색이 E2E를 올릴 수 있다(det H@0.5는 GT 단위 차이에 지배되어 주 지표가 아님). 첫 단계(Stage A 오류 분석 추가): KDoc missing 7건과 DocLayNet 검출 누락 289건의 사람 표본 검토로 모델 누락과 자동 GT 관례를 가른다"
     references: [TEXT_DETECTION.md, "Liao et al. AAAI 2020 (DBNet)"]
     data: {explore: "dev only", decide: "validation, 최종 1개 설정만"}
     primary_metric: "KDoc strict presence (validation)"
@@ -207,7 +210,7 @@ experiments:
     priority: 8
     kind: [calibration]
     status: planned
-    hypothesis: "H10-1 줄 confidence(mean/min/geo-mean char prob)는 정답 확률과 어긋나 있다(ECE > 0.05 예상); temperature/isotonic으로 ECE 절반 이하. H10-2 min char prob 또는 CTC sequence log-prob의 AUROC가 mean보다 높다"
+    hypothesis: "H10-1 줄 confidence(mean/min/geo-mean char prob)는 정답 확률과 어긋나 있다(ECE > 0.05 예상); temperature/isotonic으로 ECE 절반 이하. H10-2 min char prob 또는 CTC sequence log-prob의 AUROC가 mean보다 높다. H10-3(Stage A 추가): crop 변형 간 텍스트 불일치가 오류 신호다(GT-crop에서 틀린 줄의 68–91%가 ±2 px에서 불안정, 맞는 줄은 9–27%)"
     references: [TEXT_RECOGNITION.md, "Guo et al. 2017 (temperature scaling)"]
     data: {fit: "calibration 역할 — KDoc calibration은 D1 미확인이라 보류. 영어 실문서 calibration 문서 없음 → smoke 추가 seed(합성) + 승인 후 KDoc", test: validation}
     primary_metric: "ECE (줄 단위, GT-crop 레이블)"
