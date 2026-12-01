@@ -67,12 +67,16 @@ def git_info() -> dict[str, Any]:
     head = _run("git", "rev-parse", "HEAD")
     engine = _run("git", "log", "-1", "--format=%H", "--", *ENGINE_PATHS)
     status = _run("git", "status", "--porcelain", "--untracked-files=no")
+    if status is None:  # git failed: the tree state is unknown, never assume clean (M9)
+        return {"harness_commit": head, "engine_commit": engine, "dirty": "unknown",
+                "dirty_files": None, "diff_sha256": None, "baseline_eligible": False,
+                "git_error": "git status failed", "engine_paths": list(ENGINE_PATHS)}
     diff = _run("git", "diff", "HEAD") if status else ""
     return {"harness_commit": head, "engine_commit": engine, "dirty": bool(status),
             "dirty_files": status.splitlines() if status else [],
             "diff_sha256": hashlib.sha256((diff or "").encode()).hexdigest() if status
             else None,
-            "baseline_eligible": bool(head) and not status,
+            "baseline_eligible": bool(head) and not status and diff is not None,
             "engine_paths": list(ENGINE_PATHS)}
 
 

@@ -48,8 +48,57 @@ MAX_BYTES = 20 * 1024 * 1024
 V02_QUOTA = {"Statistics": 50, "Reports": 50, "Manuals": 50, "Notices": 30}
 
 
-def norm_source_url(u: str | None) -> str:
-    return (u or "").strip().rstrip("#").rstrip("/").lower()
+from document_intelligence.evaluation.ocr_data import (  # noqa: E402 - one normaliser
+    normalize_source_url as norm_source_url,
+)
+
+
+class HashMismatchError(RuntimeError):
+    pass
+
+
+def fetch_verified(name: str, rev: str, dest: Path, expected_sha256: str | None) -> str:
+    """Download (or reuse) one PDF and verify it against the committed SHA-256 when one is
+    known (review M8). Existing files are verified too; a mismatching download is never
+    written. Returns "ok" (verified), "downloaded" (no expected hash yet) or "too_large"."""
+    if dest.is_file():
+        got = hashlib.sha256(dest.read_bytes()).hexdigest()
+        if expected_sha256 and got != expected_sha256:
+            raise HashMismatchError(f"existing file does not match the manifest: {dest.name}")
+        return "ok" if expected_sha256 else "downloaded"
+    data = _download(name, rev)
+    if data is None:
+        return "too_large"
+    got = hashlib.sha256(data).hexdigest()
+    if expected_sha256 and got != expected_sha256:
+        raise HashMismatchError("downloaded bytes do not match the manifest SHA-256")
+    tmp = dest.with_suffix(dest.suffix + ".part")
+    tmp.write_bytes(data)
+    tmp.replace(dest)
+    return "ok" if expected_sha256 else "downloaded"
+
+
+def expected_hashes() -> dict[str, str]:
+    """name -> SHA-256 from the committed manifests (legacy entries by file name, the v0.2
+    pool by sha256(file name))."""
+    out: dict[str, str] = {}
+    man = json.loads((ROOT / "evaluation" / "datasets" / "kdoc_ocrbench_v2" /
+                      "manifest.json").read_text(encoding="utf-8"))
+    for e in man.get("entries", []):
+        out[str(e["file"]).removeprefix("pdfs/")] = e["sha256"]
+    pool = ROOT / "evaluation" / "profiles" / "kdoc_pool_v02.json"
+    if pool.is_file():
+        by_name_hash = {e["name_sha256"]: e["sha256"]
+                        for e in json.loads(pool.read_text(encoding="utf-8"))["entries"]}
+        out["__by_name_sha256__"] = json.dumps(by_name_hash)
+    return out
+
+
+def _expected_for(name: str, exp: dict[str, str]) -> str | None:
+    if name in exp:
+        return exp[name]
+    by = json.loads(exp.get("__by_name_sha256__", "{}"))
+    return by.get(_h(name))
 
 
 def _h(s: str) -> str:
@@ -137,18 +186,18 @@ def main() -> int:
         chosen: list[dict[str, object]] = []
         skipped = 0
         downloaded = 0
+        exp = expected_hashes()
         for name in names:
             dest = DS / "pdfs" / name
-            if not dest.is_file():
-                data = _download(name, rev)
-                if data is None:
-                    skipped += 1
-                    continue
-                if downloaded + len(data) > args.max_total_mb * 1024 * 1024:
-                    print("abort: total size would exceed --max-total-mb", file=sys.stderr)
-                    return 3
-                dest.write_bytes(data)
-                downloaded += len(data)
+            existed = dest.is_file()
+            if downloaded > args.max_total_mb * 1024 * 1024:
+                print("abort: total size exceeds --max-total-mb", file=sys.stderr)
+                return 3
+            if fetch_verified(name, rev, dest, _expected_for(name, exp)) == "too_large":
+                skipped += 1
+                continue
+            if not existed:
+                downloaded += dest.stat().st_size
             chosen.append(_item(name, cats[name], tested, lic, dest))
         (DS / "pool_v02.json").write_text(json.dumps(
             {"revision": rev, "selection": "v02 (D1): 1 page per source_url group, legacy "
@@ -164,15 +213,13 @@ def main() -> int:
         if p in tested:
             by_cat[c].append(p)
     legacy_items = []
+    exp = expected_hashes()
     for cat in sorted(by_cat):
         for name in sorted(by_cat[cat], key=lambda n: _h(n))[: args.per_category]:
             dest = DS / "pdfs" / name
-            if not dest.is_file():
-                data = _download(name, rev)
-                if data is None:
-                    print(f"skip (too large): {cat}")
-                    continue
-                dest.write_bytes(data)
+            if fetch_verified(name, rev, dest, _expected_for(name, exp)) == "too_large":
+                print(f"skip (too large): {cat}")
+                continue
             it = _item(name, cat, tested, lic, dest)
             it.pop("group")
             legacy_items.append(it)

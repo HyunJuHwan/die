@@ -278,13 +278,34 @@ def build_kdoc(dpi: float = 200.0, root: Path = OCR_EVAL_DIR, *, name: str = "kd
     return _write(name, samples, root)
 
 
+def normalize_source_url(u: str | None) -> str:
+    """Canonical form of a KDoc ``source_url`` for document grouping (review M7): surrounding
+    whitespace removed, scheme http/https unified, host and path lower-cased, trailing ``/``
+    removed, fragment dropped, query parameters sorted (and lower-cased). Merging variants is
+    the safe direction for leakage. Identical to the v0.1 rule (``rstrip('#/')`` + lower) for
+    every URL in the dataset (checked 849/849, 2026-12-01)."""
+    from urllib.parse import parse_qsl, urlencode, urlsplit
+
+    s = (u or "").strip()
+    if not s:
+        return ""
+    parts = urlsplit(s)
+    scheme = parts.scheme.lower()
+    if scheme in ("http", "https"):
+        scheme = "https"
+    path = parts.path.rstrip("/").lower()
+    query = urlencode(sorted(parse_qsl(parts.query.lower(), keep_blank_values=True)))
+    out = f"{scheme}://{parts.netloc.lower()}{path}" if scheme else path
+    return out + (f"?{query}" if query else "")
+
+
 def doc_group_key(source: str, key: str | None) -> str:
-    """Hashed document-group key (16 hex). ``kdoc``: normalised ``source_url`` (trailing
-    ``#``/``/`` stripped, lower-cased); ``doclaynet``: ``original_filename``; ``smoke``:
-    ``doc_id``. Only the hash is ever stored (no file names or URLs in manifests/logs)."""
+    """Hashed document-group key (16 hex). ``kdoc``: :func:`normalize_source_url`;
+    ``doclaynet``: ``original_filename``; ``smoke``: ``doc_id``. Only the hash is ever stored
+    (no file names or URLs in manifests/logs)."""
     k = (key or "").strip()
     if source == "kdoc":
-        k = k.rstrip("#").rstrip("/").lower()
+        k = normalize_source_url(k)
     return hashlib.sha256(f"{source}-group:{k}".encode()).hexdigest()[:16]
 
 
