@@ -1,0 +1,6 @@
+{
+ "_comment": "EXP-003-F warp INTER_LINEAR",
+ "crop_policy": {
+  "warp_interp": "linear"
+ }
+}

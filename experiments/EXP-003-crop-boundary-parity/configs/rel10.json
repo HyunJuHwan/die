@@ -1,0 +1,7 @@
+{
+ "_comment": "EXP-003-D relative pad 0.1*h both axes",
+ "crop_policy": {
+  "pad_x_rel": 0.1,
+  "pad_y_rel": 0.1
+ }
+}

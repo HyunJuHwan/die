@@ -1,0 +1,6 @@
+{
+ "_comment": "EXP-004 selective beam: min char prob < 0.7",
+ "decoder": "selective",
+ "beam_width": 8,
+ "sel_tau": 0.7
+}

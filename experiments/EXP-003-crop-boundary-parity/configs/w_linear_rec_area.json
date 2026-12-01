@@ -1,0 +1,7 @@
+{
+ "_comment": "EXP-003-F warp linear + rec area",
+ "crop_policy": {
+  "warp_interp": "linear",
+  "rec_interp": "area"
+ }
+}

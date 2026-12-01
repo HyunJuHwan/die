@@ -1,0 +1,8 @@
+{
+ "_comment": "EXP-002 DB grid thresh=0.2 box_thresh=0.6 unclip=1.5",
+ "db": {
+  "thresh": 0.2,
+  "box_thresh": 0.6,
+  "unclip_ratio": 1.5
+ }
+}

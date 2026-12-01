@@ -1,0 +1,6 @@
+{
+ "_comment": "EXP-003-G horizontal-only 2px",
+ "crop_policy": {
+  "pad_x_px": 2
+ }
+}

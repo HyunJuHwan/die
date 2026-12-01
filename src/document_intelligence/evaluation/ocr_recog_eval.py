@@ -86,7 +86,12 @@ def line_scores(ref: str, hyp: str) -> dict[str, int]:
 
 def evaluate(samples_by_ds: dict[str, list[OCRSample]], groups: dict[tuple[str, str], str], *,
              device: str = "cuda", jitter: int = 0, rec_batch_size: int = 1,
-             out_root: Path | None = None, log: Any = print) -> Path:
+             out_root: Path | None = None, log: Any = print,
+             config: dict[str, Any] | None = None, config_name: str | None = None) -> Path:
+    """``config``: DocOCRConfig overrides (experiment configs). The crop policy is applied to
+    every GT quad *after* jitter (the jitter models detector variation, the policy is what the
+    pipeline would do with that box); the decoding policy is applied by the recogniser. The
+    unbiased greedy text of the unjittered crop is stored as ``hyp_greedy``."""
     from PIL import Image
 
     from document_intelligence.evaluation.ocr_profiles import heldout_filter
@@ -101,15 +106,20 @@ def evaluate(samples_by_ds: dict[str, list[OCRSample]], groups: dict[tuple[str, 
     from document_intelligence.ocr.preprocess import ensure_bgr_u8
     from document_intelligence.pipeline.dococr import DocOCRConfig, DocOCREngine
 
+    cfg = dict(config or {})
+    cfg.pop("_comment", None)
+    cfg.pop("rec", None)
     eng = DocOCREngine(DocOCRConfig(device=device,  # type: ignore[arg-type]
-                                    rec_batch_size=rec_batch_size))
+                                    rec_batch_size=rec_batch_size, **cfg))
     eng.load()
+    pol = eng.crop_policy
     run_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:6]
     out = (out_root or REPO_ROOT / "evaluation" / "reports" / "raw") / f"receval-{run_id}"
     out.mkdir(parents=True, exist_ok=True)
     variants = jitter_variants(jitter)
     meta = {"run_id": run_id, "device": device, "jitter_px": jitter,
             "variants": [v[0] for v in variants], "rec_batch_size": rec_batch_size,
+            "config_name": config_name, "config": cfg,
             "engine": eng.describe(), "gt_kind": {}, "skipped": defaultdict(int)}
     with (out / "lines.jsonl").open("w", encoding="utf-8") as fh:
         for ds, samples in samples_by_ds.items():
@@ -133,11 +143,22 @@ def evaluate(samples_by_ds: dict[str, list[OCRSample]], groups: dict[tuple[str, 
                         if _clip_ok(q, w, h):
                             quads.append(q)
                             index.append((li, name))
-                crops = [crop_quad(img, q).image for q in quads]
+                if pol.is_default:
+                    crops = [crop_quad(img, q).image for q in quads]
+                else:
+                    crops = [crop_quad(img, pol.apply(q, w, h),
+                                       interpolation=pol.warp_interp).image for q in quads]
                 texts: list[str] = []
+                greedy_texts: list[str] = []
                 if crops:
                     rec = eng.recognizer.recognize(crops)
                     texts = [normalize_text(t) for t in rec.texts_raw]
+                    greedy_texts = [normalize_text(t) for t in (rec.texts_greedy
+                                                                or rec.texts_raw)]
+                base_greedy: dict[int, str] = {}
+                for (li, name), t in zip(index, greedy_texts, strict=True):
+                    if name == "base":
+                        base_greedy[li] = t
                 per_line: dict[int, dict[str, str]] = defaultdict(dict)
                 for (li, name), t in zip(index, texts, strict=True):
                     per_line[li][name] = t
@@ -149,7 +170,10 @@ def evaluate(samples_by_ds: dict[str, list[OCRSample]], groups: dict[tuple[str, 
                     row = {"dataset": ds, "page": s.id, "line": li,
                            "group": groups.get((ds, s.id), f"page:{s.id}"),
                            "language": s.language, "kind": s.kind, "gt": g["text"],
-                           "hyp": base, **line_scores(g["text"], base),
+                           "hyp": base, "hyp_greedy": base_greedy.get(li, base),
+                           "greedy_exact": int(norm_text(base_greedy.get(li, base))
+                                               == norm_text(g["text"])),
+                           **line_scores(g["text"], base),
                            "variants": len(vs) - 1, "variants_changed": len(changed),
                            "unstable": int(bool(changed)),
                            "variant_exact": sum(norm_text(t) == norm_text(g["text"])

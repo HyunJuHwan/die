@@ -1,0 +1,7 @@
+{
+ "_comment": "EXP-003-C fixed pad 8px both axes",
+ "crop_policy": {
+  "pad_x_px": 8,
+  "pad_y_px": 8
+ }
+}

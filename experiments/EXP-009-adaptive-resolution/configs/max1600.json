@@ -1,0 +1,5 @@
+{
+ "_comment": "EXP-009 fixed max side 1600",
+ "det_limit_type": "max",
+ "det_limit_side_len": 1600
+}

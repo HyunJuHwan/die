@@ -1,0 +1,9 @@
+{
+ "_comment": "EXP-009 two-pass: max960 first, full re-detect if median box height < 20px",
+ "det_two_pass": {
+  "first_limit_type": "max",
+  "first_limit": 960,
+  "h_small": 20,
+  "min_boxes": 1
+ }
+}

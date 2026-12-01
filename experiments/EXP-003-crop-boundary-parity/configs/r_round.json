@@ -1,0 +1,6 @@
+{
+ "_comment": "EXP-003-B rounding round",
+ "crop_policy": {
+  "rounding": "round"
+ }
+}

@@ -175,11 +175,33 @@ def _cmd_receval(args: argparse.Namespace) -> int:
         if not args.purpose:
             raise SystemExit("--purpose is required for this profile (access is logged)")
         op.log_heldout_access(args.profile, "receval", args.purpose, ["receval"])
+    cfg = None
+    if args.config:
+        from document_intelligence.evaluation.ocr_bench import load_experiment_config
+
+        cfg = load_experiment_config(args.config)
     with measurement_lock(f"ocr receval {args.profile}"):
         out = evaluate(data, op.profile_groups(args.profile), device=args.device,
                        jitter=args.jitter, rec_batch_size=args.rec_batch,
-                       log=lambda m: print(m, file=sys.stderr))
+                       log=lambda m: print(m, file=sys.stderr), config=cfg,
+                       config_name=args.config)
     print(out)
+    return 0
+
+
+def _cmd_crop_parity(args: argparse.Namespace) -> int:
+    from document_intelligence.evaluation.crop_parity import run_crop_parity, verify_golden
+    from document_intelligence.evaluation.measure_lock import measurement_lock
+
+    with measurement_lock("ocr crop-parity"):
+        if args.verify:
+            res = verify_golden(args.tag)
+        else:
+            res = run_crop_parity(args.pages, args.tag, log=lambda m: print(m, file=sys.stderr))
+    text = json.dumps(res, ensure_ascii=False, indent=1, default=str)
+    if args.out:
+        Path(args.out).write_text(text, encoding="utf-8")
+    print(text)
     return 0
 
 
@@ -318,7 +340,17 @@ def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     re_.add_argument("--jitter", type=int, default=0, help="px; 0 = no jitter")
     re_.add_argument("--rec-batch", type=int, default=1)
     re_.add_argument("--purpose")
+    re_.add_argument("--config",
+                     help="<EXP-id>/<config> from experiments/ (DocOCRConfig overrides)")
     re_.set_defaults(func=_cmd_receval)
+
+    cpp = osub.add_parser("crop-parity",
+                          help="EXP-003-A stage-wise crop parity vs PaddleX + Golden Artifacts")
+    cpp.add_argument("--pages", type=int, default=3, help="pages per legacy dataset")
+    cpp.add_argument("--tag", default="v02-exp003a")
+    cpp.add_argument("--verify", action="store_true", help="re-check the stored golden pages")
+    cpp.add_argument("--out")
+    cpp.set_defaults(func=_cmd_crop_parity)
 
     lk = osub.add_parser("lock-status", help="measurement lock state")
     lk.set_defaults(func=_cmd_lock)

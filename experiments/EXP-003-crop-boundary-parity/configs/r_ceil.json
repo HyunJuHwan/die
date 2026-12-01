@@ -1,0 +1,6 @@
+{
+ "_comment": "EXP-003-B rounding ceil",
+ "crop_policy": {
+  "rounding": "ceil"
+ }
+}

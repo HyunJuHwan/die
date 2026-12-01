@@ -1,0 +1,6 @@
+{
+ "_comment": "EXP-003-F rec resize INTER_CUBIC",
+ "crop_policy": {
+  "rec_interp": "cubic"
+ }
+}

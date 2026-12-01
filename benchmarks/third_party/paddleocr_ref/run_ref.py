@@ -194,6 +194,21 @@ def cmd_components(args: argparse.Namespace) -> int:
         boxes, scores = post([prob[None, None]], [data[f"page{i}_shape"]])  # reads preds[0]
         out[f"page{i}_boxes"] = np.asarray(boxes[0], dtype=np.float64).reshape(-1, 4, 2)
         out[f"page{i}_scores"] = np.asarray(scores[0], dtype=np.float64)
+    # 2b) official crop operator (CropByPolys, quad mode) on the official boxes and, when
+    #     given, on DocOCR's own float boxes (EXP-003-A crop parity)
+    from paddlex.inference.pipelines.components.common.crop_image_regions import CropByPolys
+
+    cropper = CropByPolys(det_box_type="quad")
+    for i in range(n_pages):
+        img = data[f"page{i}_bgr"]
+        ref_boxes = out[f"page{i}_boxes"]
+        if len(ref_boxes):
+            for k, c in enumerate(cropper(img, [b for b in ref_boxes])):
+                out[f"page{i}_refcrop{k}"] = np.ascontiguousarray(c)
+        key = f"page{i}_ourboxes"
+        if key in data and len(data[key]):
+            for k, c in enumerate(cropper(img, [b for b in data[key]])):
+                out[f"page{i}_offcrop_ourbox{k}"] = np.ascontiguousarray(c)
     # 3) recognition preprocessing for a list of crops at the batch's max ratio
     rec_norm = OCRReisizeNormImg(rec_image_shape=[3, 48, 320])
     n_crops = int(data["n_crops"])

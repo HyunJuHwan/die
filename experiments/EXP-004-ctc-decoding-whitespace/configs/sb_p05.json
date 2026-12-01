@@ -1,0 +1,5 @@
+{
+ "_comment": "EXP-004 space bias grid beta=0.5 for both scripts (GT-crop selection; ko and lat chosen separately)",
+ "space_bias_ko": 0.5,
+ "space_bias_lat": 0.5
+}

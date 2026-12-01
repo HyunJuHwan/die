@@ -51,6 +51,7 @@ from document_intelligence.evaluation.ocr_data import (
     sample_image_path,
 )
 from document_intelligence.evaluation.resources import ResourceMonitor
+from document_intelligence.ocr.postprocess import normalize_text
 
 REF_PY = REPO_ROOT / ".venv-ref" / "Scripts" / "python.exe"
 REF_GPU_PY = REPO_ROOT / ".venv-ref-gpu" / "Scripts" / "python.exe"
@@ -120,7 +121,8 @@ class DocOCRSystem:
                     stages[k].append(v)
             assert res is not None  # noqa: S101 - repeat >= 1
             out[s.id] = PageRun(
-                lines=[PredLineBox(ln.quad.tolist(), ln.text, ln.rec_score) for ln in res.lines],
+                lines=[PredLineBox(ln.quad.tolist(), ln.text, ln.rec_score,
+                                   normalize_text(ln.text_greedy)) for ln in res.lines],
                 latency_ms=lat, stages_ms={k: statistics.median(v) for k, v in stages.items()})
             if on_page is not None:
                 on_page(s, out[s.id])
@@ -307,6 +309,17 @@ SYSTEMS: dict[str, Callable[[], OCRSystem]] = {
 
 
 EXPERIMENTS_DIR = REPO_ROOT / "experiments"
+
+
+def load_experiment_config(ref: str) -> dict[str, Any]:
+    """``<EXP-id>/<config>`` -> the JSON overrides in ``experiments/<EXP-id>*/configs/``."""
+    exp, cfg_name = ref.split("/", 1)
+    dirs = sorted(p for p in EXPERIMENTS_DIR.glob(f"{exp}-*") if p.is_dir())
+    if len(dirs) != 1:
+        raise KeyError(f"experiment {exp!r} not found (or ambiguous) under experiments/")
+    cfg: dict[str, Any] = json.loads((dirs[0] / "configs" / f"{cfg_name}.json")
+                                     .read_text(encoding="utf-8"))
+    return cfg
 
 
 def resolve_system(name: str) -> OCRSystem:
@@ -792,7 +805,9 @@ def _run_system(sname: str, data: dict[str, list[OCRSample]], done: set[tuple[st
                    "latency_ms": [] if cached else run.latency_ms,
                    "stages_ms": {} if cached else run.stages_ms,
                    "metrics": score_sample(s, run, protocol),
-                   "pred": [{"quad": ln.quad, "text": ln.text, "score": ln.score}
+                   "pred": [{"quad": ln.quad, "text": ln.text, "score": ln.score,
+                             **({"text_greedy": ln.text_greedy}
+                                if ln.text_greedy is not None else {})}
                             for ln in run.lines]}
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
             fh.flush()
