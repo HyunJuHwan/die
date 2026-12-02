@@ -22,7 +22,10 @@ from typing import Any
 from document_intelligence.runtime.onnx_session import Device
 
 CALIB_DATASETS = ("doclaynet_en_v02", "smoke")  # never kdoc (owner decision 2026-12-01)
-PCT_DET_PAGES = 6  # Percentile calibration keeps every det activation in RAM
+# Percentile calibration keeps every activation in RAM (histograms): det 6 pages, rec 24
+# batches (the full 128 rec batches exhausted 32 GB RAM, 2026-12-02); evenly spaced subsets
+PCT_DET_PAGES = 6
+PCT_REC_BATCHES = 24
 
 
 def calibration_samples(max_pages: int | None = None) -> list[Any]:
@@ -132,7 +135,8 @@ def build_all(log: Any = print, max_pages: int | None = None) -> dict[str, Any]:
         base13, _ = load_variant(src, derived, "opset13")
         for v in ("int8_qdq_minmax", "int8_qdq_pct"):
             dst = variant_path(src, derived, v)
-            use = inputs if (kind == "rec" or v == "int8_qdq_minmax") else inputs[:PCT_DET_PAGES]
+            cap = PCT_DET_PAGES if kind == "det" else PCT_REC_BATCHES
+            use = inputs if v == "int8_qdq_minmax" else inputs[:: max(1, len(inputs) // cap)][:cap]
             rec = build_int8_static(base13, dst, src, v, _feeder(use),
                                     {**note, "inputs_used": len(use)})
             res[v] = {"record": rec, "check": _compare(src, dst, check, "cpu", kind)}
