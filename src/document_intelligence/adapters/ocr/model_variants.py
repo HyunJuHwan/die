@@ -119,11 +119,12 @@ def build_int8_static(base13: Path, dst: Path, src: Path, variant: str,
 
     method = {"int8_qdq_minmax": CalibrationMethod.MinMax,
               "int8_qdq_pct": CalibrationMethod.Percentile}[variant]
-    # MinMax: release intermediate outputs every 2 inputs (full-resolution det activations
-    # would otherwise exhaust RAM); Percentile keeps histograms, so its det inputs are capped
-    # by the caller (recorded in the calibration note)
-    extra: dict[str, Any] = ({"CalibMovingAverage": False, "CalibMaxIntermediateOutputs": 2}
-                             if variant == "int8_qdq_minmax" else {"CalibPercentile": 99.99})
+    # MinMax keeps only per-tensor min/max scalars (ReduceMin/ReduceMax outputs), so no memory
+    # cap is needed. (ORT 1.32's CalibMaxIntermediateOutputs discards the collected batch
+    # without computing ranges -> "No data is collected"; not used.) Percentile keeps the full
+    # activations for its histograms, so the caller caps its det inputs (recorded).
+    extra: dict[str, Any] = ({"CalibMovingAverage": False} if variant == "int8_qdq_minmax"
+                             else {"CalibPercentile": 99.99})
     opts = {"quant_format": "QDQ", "activation_type": "QUInt8", "weight_type": "QInt8",
             "per_channel": True, "calibrate_method": method.name, "extra_options": extra,
             "base": base13.name, "base_sha256": _sha256(base13)}
