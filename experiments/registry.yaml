@@ -13,6 +13,7 @@
 version: 1
 updated: "2026-12-02"
 change_log:
+  - "2026-12-02 EXP-010 결과 기록: optional(실문서 줄 confidence ECE −75~−85%, 합성은 효과 없음 → 사전 등록 Adopted 조건 미충족), 검출 calibration rejected. 1차 run은 Platt 발산 버그로 다시 측정"
   - "2026-12-02 Stage D 착수 전(측정·데이터 생성 전) EXP-010 preregistration_v2 등록: KDoc은 적합에 쓰지 않고 고정된 calibrator 평가(presence test proxy)에만, 적합 = 새 합성 smoke seed 2–5 + DocLayNet Tuning, 평가 = DocLayNet legacy + smoke seed 1 + KDoc validation/legacy"
   - "2026-12-02 EXP-005·006 결과 기록: rejected(효과 없음, 사전 등록 종료 규칙). Stage C 종료 — 기본값 변경 후보 없음"
   - "2026-12-02 EXP-008 결과 기록: rejected(FP16 이 GPU에서 느림, INT8 정확도 붕괴). 기본값 변경 없음"
@@ -429,20 +430,22 @@ experiments:
     stage: D
     priority: 8
     kind: [calibration]
-    status: in_progress
+    status: optional
     hypothesis: "H10-1 줄 confidence(mean/min/geo-mean char prob)는 정답 확률과 어긋나 있다(ECE > 0.05 예상); temperature/isotonic으로 ECE 절반 이하. H10-2 min char prob 또는 CTC sequence log-prob의 AUROC가 mean보다 높다. H10-3(Stage A 추가): crop 변형 간 텍스트 불일치가 오류 신호다(GT-crop에서 틀린 줄의 68–91%가 ±2 px에서 불안정, 맞는 줄은 9–27%)"
     references: [TEXT_RECOGNITION.md, "Guo et al. 2017 (temperature scaling)"]
     data: {fit: "calibration 역할 — 주인 결정(2026-12-01): KDoc을 confidence calibration fitting에 쓰지 않는다. 영어 실문서 calibration 문서 없음 → smoke 추가 seed(합성)·DocLayNet Tuning만, KDoc은 고정된 calibrator의 평가에만", test: validation}
     primary_metric: "ECE (줄 단위, GT-crop 레이블)"
     secondary_metrics: [Brier, reliability diagram, risk-coverage, AUROC]
     acceptance: "validation에서 ECE·Brier 개선(CI), calibration ≠ test 분리"
-    configuration: pending
-    metrics: pending
-    result: pending
-    failure_analysis: pending
-    adoption_decision: pending
-    reproduction_command: pending
-    heldout_openings: []
+    configuration: "evaluation/calibration.py (Platt with step halving + Platt target smoothing after the run-1 divergence fix 6a2c78f, isotonic PAV), evaluation/calibration_run.py; fit = smoke_calib (synthetic seeds 2-5, 48 docs, 677 lines) + DocLayNet v0.2 Tuning (649 lines); selected by 5-fold group CV Brier on the fit set: recognition line GT-crop = Platt on mean char prob, recognition line E2E = Platt on mean, detection = isotonic on det_score, character = isotonic on char prob. Calibrators: experiments/EXP-010-confidence-calibration/calibrators.json (numbers only, no text). KDoc never used for fitting"
+    metrics: "Held-out DocLayNet legacy (11 groups, real English): line GT-crop ECE 0.270 -> 0.040 (-85 %), Brier 0.271 -> 0.188 (diff CI [+0.038, +0.132]); line E2E ECE 0.252 -> 0.037, Brier diff CI [+0.025, +0.125]; char ECE 0.0187 -> 0.0108 (-42 %), Brier diff CI [+0.0015, +0.0031]; detection ECE 0.114 -> 0.201 (worse, CI includes 0). Held-out smoke seed 1 (12 groups, synthetic): line GT-crop ECE 0.083 -> 0.109 (CI includes 0), Brier diff CI [-0.035, +0.059]; char ECE 0.0169 -> 0.0022. KDoc presence proxy (E2E calibrator fixed): validation 263 located / 305 tests, 40 groups: ECE 0.393 -> 0.098 (-75 %), Brier 0.396 -> 0.251 (diff CI [+0.090, +0.189]); legacy 242 / 274, 43 groups: ECE 0.302 -> 0.061, Brier diff CI [+0.052, +0.149]. Error detection AUROC (no calibrator changes ranking): DocLayNet mean 0.700 / min 0.733 / geo 0.704; KDoc validation proxy mean 0.558 / min 0.604; smoke mean 0.877 / min 0.803. H10-3 crop disagreement (jitter +-1 px, receval-20261202T100111Z-462fd1): fraction of unchanged variants AUROC DocLayNet 0.749, smoke 0.810; unstable given wrong 58 % / 63 %, given right 11 % / 2.5 %"
+    result: "H10-1 supported on real documents: raw line confidence is strongly over-confident (ECE 0.25-0.39 on DocLayNet and KDoc) and a 2-parameter Platt map fitted on synthetic + DocLayNet Tuning lines cuts ECE by 75-85 % on held-out real English and on the KDoc proxy; on synthetic seed-1 lines (raw ECE already 0.08) it does not help. H10-2 partly supported: the minimum character probability discriminates errors better than the mean on real documents (DocLayNet +0.03, KDoc +0.05 AUROC) but worse on synthetic pages. H10-3 supported: crop disagreement is as good or a better error signal than any probability feature on DocLayNet (0.75 vs 0.73), at extra inference cost. Detection score calibration fails (DocLayNet GT granularity labels)"
+    failure_analysis: "Run 1 used an undamped Newton Platt fitter that diverged; the pre-registered selection was affected, so the fitter was fixed with a reproduction test and the whole run repeated (run 1 kept in raw, both KDoc validation readings logged). Calibration cannot change ranking: AUROC / AURC / coverage stay those of the raw feature. The KDoc proxy locates tests on the best-matching line (263 / 305 located) and labels the page-level strict test; spacing errors dominate KDoc failures and barely move character probabilities (AUROC 0.56-0.60). Detection labels on DocLayNet are automatic text-cell rectangles (granularity mismatch, R-014), so det calibration is not meaningful there. smoke_calib shares templates with the smoke evaluation pages (different seeds)"
+    adoption_decision: "Optional (pre-registered rule: Adopted candidate needs 'effective' on BOTH held-out non-KDoc sets and the KDoc proxy; effective on DocLayNet legacy and KDoc validation, not on synthetic smoke seed 1, char ECE -42 % on DocLayNet below the 50 % bar). No default output change. The fitted E2E line calibrator is used inside EXP-011 experiment configurations only. Detection calibration: Rejected"
+    reproduction_command: "docintel dataset build-smoke --calib; docintel ocr dataset build --name smoke_calib; python -m document_intelligence.evaluation.calibration_run --out <dir> --purpose '<...>' --calibrators-out <file>; docintel ocr receval --profile legacy_full --device cuda --jitter 1 --rec-batch 1 (H10-3); raw v02-stageD/exp010/summary.txt, h10_3.txt"
+    heldout_openings:
+      - "2026-12-02 calibration run 1 (Platt bug) — KDoc validation proxy, purpose logged"
+      - "2026-12-02 calibration run 2 (after the fix) — KDoc validation proxy, purpose logged"
     preregistration_v2:
       registered: "2026-12-02, before any Stage D measurement and before generating the calibration data; baseline v0.2-B (ADR-0014)"
       owner_decision: "KDoc is never used to fit a calibrator (temperature / Platt / isotonic / thresholds of the calibrator). KDoc only evaluates a FIXED calibrator (validation role, purpose logged; legacy KDoc non-blind as secondary)."
