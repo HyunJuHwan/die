@@ -83,6 +83,9 @@ class DocOCRConfig:
     # EXP-007 (C): "reduced" = derived recogniser returning per-frame summaries instead of the
     # full softmax (greedy-only fast path; adapters/ocr/rec_reduced.py); "full" = original
     rec_output: Literal["full", "reduced"] = "full"
+    # EXP-008: derived precision variants per model, e.g. {"det": "fp16", "rec": "fp16"} or
+    # {"rec": "int8_dyn"} (adapters/ocr/model_variants.py); None = original FP32 files
+    model_variant: dict[str, str] | None = None
     rec_score_thresh: float = 0.0  # lines below are kept but flagged, never silently dropped
     dedupe: bool = True
     intra_op_threads: int | None = None
@@ -117,7 +120,8 @@ class DocOCRConfig:
 # new hash and can never be served v0.1 predictions from the cache.
 V02_FIELDS: dict[str, Any] = {"sel_tau": 0.0, "sel_margin": 0.0, "space_bias_ko": 0.0,
                               "space_bias_lat": 0.0, "crop_policy": None, "det_two_pass": None,
-                              "cuda_ep_options": None, "rec_output": "full"}
+                              "cuda_ep_options": None, "rec_output": "full",
+                              "model_variant": None}
 
 
 @dataclass
@@ -165,13 +169,14 @@ class DocOCREngine:
         self.detector: PPOCRDetector = PPOCRDetector(
             cfg.det_model_id, cfg.device, params=cfg.db, limit_side_len=cfg.det_limit_side_len,
             limit_type=cfg.det_limit_type, max_side_limit=cfg.det_max_side_limit,
-            profile_prefix=det_prof, **kw)
+            profile_prefix=det_prof, variant=(cfg.model_variant or {}).get("det"), **kw)
         self.crop_policy = CropPolicy.from_any(cfg.crop_policy)
         self.recognizer: PPOCRRecognizer = PPOCRRecognizer(
             cfg.rec_model_id, cfg.device, batch_size=cfg.rec_batch_size,
             decoder=cfg.decoder, beam_width=cfg.beam_width, sort_by_ratio=cfg.rec_sort_by_ratio,
             decode_policy=cfg.decode_policy(), rec_interp=self.crop_policy.rec_interp,
-            rec_output=cfg.rec_output, profile_prefix=rec_prof, **kw)
+            rec_output=cfg.rec_output, profile_prefix=rec_prof,
+            variant=(cfg.model_variant or {}).get("rec"), **kw)
         self.load_ms: dict[str, float] = {}
         self.gate: dict[str, Any] = {}
         self._gated = False
@@ -249,9 +254,13 @@ class DocOCREngine:
                            "source": "rec inference.yml"},
             "rec_output": ("per-frame softmax probabilities (verified: rows sum to 1)"
                            if info and info.probs_are_normalized else None),
-            "precision": "fp32" + ("+tf32" if cfg.device == "cuda" and cfg.cuda_tf32 else ""),
+            "precision": (",".join(f"{k}:{v}" for k, v in sorted((cfg.model_variant or {})
+                                                                   .items())) or "fp32")
+                         + ("+tf32" if cfg.device == "cuda" and cfg.cuda_tf32 else ""),
             "rec_output_mode": cfg.rec_output,
             "rec_derived_model": self.recognizer.reduced_record,
+            "model_variants": {"det": self.detector.variant_record,
+                               "rec": self.recognizer.variant_record},
             "cuda_provider_options": (self.recognizer.provider_options()
                                       if cfg.device == "cuda" else None),
             "config": config,

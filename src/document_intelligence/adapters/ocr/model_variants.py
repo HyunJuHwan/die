@@ -1,0 +1,155 @@
+"""EXP-008: precision variants of the PP-OCRv5 ONNX models (derived files, approval §8).
+
+* ``fp16``: ``onnxruntime.transformers.float16.convert_float_to_float16`` with
+  ``keep_io_types=True`` (inputs / outputs stay float32), default op block list (recorded);
+  intended for the CUDA EP.
+* ``opset13``: ``onnx.version_converter`` to opset 13 (the source models are opset 7-era); the
+  base for the INT8 variants (QuantizeLinear needs opset >= 10, per-channel >= 13). Its output
+  is checked against the original before use (``tools/model_variants_build``).
+* ``int8_dyn``: ``onnxruntime.quantization.quantize_dynamic`` (weights int8) on ``opset13``.
+* ``int8_qdq_minmax`` / ``int8_qdq_pct``: ``quantize_static`` (QDQ, QInt8 weights / QUInt8
+  activations) with MinMax or Percentile(99.99) calibration on ``opset13``. Calibration data:
+  DocLayNet v0.2 Tuning + smoke Tuning pages only (owner decision 2026-12-01: KDoc is never used
+  for calibration); built by ``evaluation/model_variants_build.py``, never on the fly.
+
+The original FP32 files stay unchanged and are hash-verified at load (``verify_model_files``);
+each derived file has a JSON record (source / output SHA-256, tool versions, every option). The
+licence and attribution of the source model apply unchanged (PP-OCRv5, Apache-2.0).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+VARIANTS = ("fp16", "opset13", "int8_dyn", "int8_qdq_minmax", "int8_qdq_pct")
+STATIC = ("int8_qdq_minmax", "int8_qdq_pct")
+BUILDER_VERSION = "1"
+
+
+def _sha256(p: Path) -> str:
+    h = hashlib.sha256()
+    with p.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def variant_path(src: Path, derived_dir: Path, variant: str, src_sha: str | None = None) -> Path:
+    if variant not in VARIANTS:
+        raise ValueError(f"unknown model variant {variant!r} (one of {VARIANTS})")
+    sha = src_sha or _sha256(src)
+    return derived_dir / f"{src.parent.name}.{variant}.v{BUILDER_VERSION}.{sha[:12]}.onnx"
+
+
+def _versions() -> dict[str, str]:
+    import onnx
+    import onnxruntime
+
+    return {"onnx": onnx.__version__, "onnxruntime": onnxruntime.__version__}
+
+
+def _write_record(src: Path, dst: Path, variant: str, options: dict[str, Any],
+                  extra: dict[str, Any] | None = None) -> dict[str, Any]:
+    rec = {"kind": f"derived ONNX: {variant} (EXP-008)", "builder":
+           "document_intelligence.adapters.ocr.model_variants", "builder_version": BUILDER_VERSION,
+           **_versions(), "variant": variant, "source": f"{src.parent.name}/{src.name}",
+           "source_sha256": _sha256(src), "output": dst.name, "output_sha256": _sha256(dst),
+           "options": options, **(extra or {}),
+           "licence": "same as the source model (PP-OCRv5, Apache-2.0); attribution unchanged"}
+    dst.with_suffix(".json").write_text(json.dumps(rec, indent=1, default=str), encoding="utf-8")
+    return rec
+
+
+def build_fp16(src: Path, dst: Path) -> dict[str, Any]:
+    import onnx
+    from onnxruntime.transformers import float16
+
+    opts = {"keep_io_types": True, "op_block_list": sorted(float16.DEFAULT_OP_BLOCK_LIST),
+            "min_positive_val": 1e-7, "max_finite_val": 1e4, "disable_shape_infer": False}
+    m = float16.convert_float_to_float16(
+        onnx.load(str(src)), keep_io_types=True, min_positive_val=1e-7, max_finite_val=1e4)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    onnx.save(m, str(dst))
+    return _write_record(src, dst, "fp16", opts)
+
+
+def build_opset13(src: Path, dst: Path) -> dict[str, Any]:
+    import onnx
+    from onnx import version_converter
+
+    m = version_converter.convert_version(onnx.load(str(src)), 13)
+    onnx.checker.check_model(m)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    onnx.save(m, str(dst))
+    return _write_record(src, dst, "opset13", {"target_opset": 13,
+                                               "tool": "onnx.version_converter"})
+
+
+def build_int8_dynamic(base13: Path, dst: Path, src: Path) -> dict[str, Any]:
+    from onnxruntime.quantization import QuantType, quantize_dynamic
+
+    opts = {"weight_type": "QInt8", "per_channel": False, "reduce_range": False,
+            "base": base13.name, "base_sha256": _sha256(base13)}
+    quantize_dynamic(str(base13), str(dst), weight_type=QuantType.QInt8, per_channel=False,
+                     reduce_range=False)
+    return _write_record(src, dst, "int8_dyn", opts)
+
+
+def build_int8_static(base13: Path, dst: Path, src: Path, variant: str,
+                      batches: Callable[[], Any], calib_note: dict[str, Any]) -> dict[str, Any]:
+    """``batches()`` yields input dicts ``{input_name: float32 array}`` (calibration data)."""
+    from onnxruntime.quantization import (
+        CalibrationDataReader,
+        CalibrationMethod,
+        QuantFormat,
+        QuantType,
+        quantize_static,
+    )
+
+    class Reader(CalibrationDataReader):  # type: ignore[misc]
+        def __init__(self) -> None:
+            self.it = iter(batches())
+
+        def get_next(self) -> dict[str, Any] | None:
+            return next(self.it, None)
+
+    method = {"int8_qdq_minmax": CalibrationMethod.MinMax,
+              "int8_qdq_pct": CalibrationMethod.Percentile}[variant]
+    # MinMax: release intermediate outputs every 2 inputs (full-resolution det activations
+    # would otherwise exhaust RAM); Percentile keeps histograms, so its det inputs are capped
+    # by the caller (recorded in the calibration note)
+    extra: dict[str, Any] = ({"CalibMovingAverage": False, "CalibMaxIntermediateOutputs": 2}
+                             if variant == "int8_qdq_minmax" else {"CalibPercentile": 99.99})
+    opts = {"quant_format": "QDQ", "activation_type": "QUInt8", "weight_type": "QInt8",
+            "per_channel": True, "calibrate_method": method.name, "extra_options": extra,
+            "base": base13.name, "base_sha256": _sha256(base13)}
+    quantize_static(str(base13), str(dst), Reader(), quant_format=QuantFormat.QDQ,
+                    activation_type=QuantType.QUInt8, weight_type=QuantType.QInt8,
+                    per_channel=True, calibrate_method=method, extra_options=extra)
+    return _write_record(src, dst, variant, opts, {"calibration": calib_note})
+
+
+def load_variant(src: Path, derived_dir: Path, variant: str) -> tuple[Path, dict[str, Any]]:
+    """Derived file for ``variant`` (built on demand for fp16 / opset13 / int8_dyn; the static
+    INT8 variants must be pre-built with calibration data). The record must match the source
+    hash and the file hash, otherwise the derived file is rebuilt (or refused for static)."""
+    src_sha = _sha256(src)
+    dst = variant_path(src, derived_dir, variant, src_sha)
+    rec_p = dst.with_suffix(".json")
+    if dst.is_file() and rec_p.is_file():
+        rec: dict[str, Any] = json.loads(rec_p.read_text(encoding="utf-8"))
+        if rec.get("source_sha256") == src_sha and rec.get("output_sha256") == _sha256(dst):
+            return dst, rec
+    if variant in STATIC:
+        raise FileNotFoundError(f"{dst.name}: static INT8 variants are built with calibration "
+                                "data by evaluation/model_variants_build.py")
+    if variant == "fp16":
+        return dst, build_fp16(src, dst)
+    if variant == "opset13":
+        return dst, build_opset13(src, dst)
+    base13, _ = load_variant(src, derived_dir, "opset13")
+    return dst, build_int8_dynamic(base13, dst, src)

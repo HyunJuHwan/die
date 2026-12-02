@@ -1,0 +1,4 @@
+{
+ "_comment": "EXP-008 INT8 static QDQ, MinMax calibration on DocLayNet v0.2 + smoke Tuning pages (no KDoc), det + rec (CPU)",
+ "model_variant": {"det": "int8_qdq_minmax", "rec": "int8_qdq_minmax"}
+}

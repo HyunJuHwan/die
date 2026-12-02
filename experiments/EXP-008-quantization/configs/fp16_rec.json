@@ -1,0 +1,4 @@
+{
+ "_comment": "EXP-008 FP16 recogniser only (CUDA)",
+ "model_variant": {"rec": "fp16"}
+}

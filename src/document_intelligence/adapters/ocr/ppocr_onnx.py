@@ -141,6 +141,7 @@ class _OnnxModel:
                  models_dir: Path = DEFAULT_MODELS_DIR, catalog_dir: Path = DEFAULT_CATALOG_DIR,
                  intra_op_threads: int | None = None, profile_prefix: str | None = None,
                  cuda_options: dict[str, Any] | None = None, profile: str = "benchmark",
+                 variant: str | None = None,
                  skip_artifact_verification: bool = False) -> None:
         self.model_id = model_id
         self.record: ModelRecord = model_record(model_id, catalog_dir)
@@ -149,6 +150,8 @@ class _OnnxModel:
         self.intra_op_threads = intra_op_threads
         self.profile_prefix = profile_prefix
         self.cuda_options = cuda_options
+        self.variant = variant  # EXP-008 derived precision variant (None = original FP32)
+        self.variant_record: dict[str, Any] | None = None
         self.profile = profile
         self.skip_artifact_verification = skip_artifact_verification
         self.verification: dict[str, Any] = {}
@@ -172,7 +175,14 @@ class _OnnxModel:
             self.record, self.model_dir, self.profile,
             skip_artifact_verification=self.skip_artifact_verification)
         yml = load_yml(self.model_dir / "inference.yml")
-        s = create_session(onnx_path, self.device, strict=True,
+        run_path = onnx_path
+        if self.variant:
+            # the original FP32 file was verified above; the session runs the derived file
+            from document_intelligence.adapters.ocr.model_variants import load_variant
+
+            run_path, self.variant_record = load_variant(onnx_path, self.model_dir.parent
+                                                         / "derived", self.variant)
+        s = create_session(run_path, self.device, strict=True,
                            intra_op_threads=self.intra_op_threads,
                            profile_prefix=self.profile_prefix, cuda_options=self.cuda_options)
         io = ModelIO.from_session(s.session)

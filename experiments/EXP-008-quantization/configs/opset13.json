@@ -1,0 +1,4 @@
+{
+ "_comment": "EXP-008 control: opset-13 conversion of both models (FP32), the base of the INT8 variants",
+ "model_variant": {"det": "opset13", "rec": "opset13"}
+}

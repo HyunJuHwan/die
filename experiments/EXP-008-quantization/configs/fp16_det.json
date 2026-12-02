@@ -1,0 +1,4 @@
+{
+ "_comment": "EXP-008 FP16 detector only (CUDA)",
+ "model_variant": {"det": "fp16"}
+}
