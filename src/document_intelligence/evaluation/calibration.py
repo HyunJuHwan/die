@@ -128,21 +128,43 @@ class Platt:
     method: str = "platt"
 
     def fit(self, x: Sequence[float], y: Sequence[float]) -> Platt:
+        """Newton-Raphson with step halving on the log loss and Platt's smoothed targets
+        ``t+ = (N+ + 1) / (N+ + 2)``, ``t- = 1 / (N- + 2)`` (Platt 1999; Lin, Lin & Weng 2007).
+        The first version took undamped Newton steps and diverged (a ~ 5e10) on recogniser
+        confidences concentrated near 1 (EXP-010 run 1; reproduction test)."""
         import numpy as np
 
         z = np.log(np.clip(_arr(x), EPS, 1 - EPS) / (1 - np.clip(_arr(x), EPS, 1 - EPS)))
-        t = _arr(y)
+        yv = _arr(y)
+        n_pos, n_neg = float(yv.sum()), float(len(yv) - yv.sum())
+        t = np.where(yv > 0.5, (n_pos + 1) / (n_pos + 2), 1 / (n_neg + 2))
+
+        def loss(w: Any) -> float:
+            f = w[0] * z + w[1]
+            # log(1 + e^f) - t f, computed stably
+            return float((np.logaddexp(0.0, f) - t * f).sum())
+
         w = np.array([1.0, 0.0])
-        for _ in range(100):
-            p = 1 / (1 + np.exp(-(w[0] * z + w[1])))
+        cur = loss(w)
+        for _ in range(200):
+            p = 1 / (1 + np.exp(-np.clip(w[0] * z + w[1], -700, 700)))
             g = np.array([((p - t) * z).sum(), (p - t).sum()])
             r = p * (1 - p) + 1e-12
             h = np.array([[(r * z * z).sum(), (r * z).sum()], [(r * z).sum(), r.sum()]])
-            h += np.eye(2) * 1e-9
-            step = np.linalg.solve(h, g)
-            w = w - step
-            if np.abs(step).max() < 1e-10:
+            step = np.linalg.solve(h + np.eye(2) * 1e-9, g)
+            lam = 1.0
+            while lam > 1e-10:
+                cand = w - lam * step
+                new = loss(cand)
+                if new <= cur:
+                    break
+                lam /= 2
+            else:
                 break
+            if abs(cur - new) < 1e-12 * max(1.0, abs(cur)):
+                w, cur = cand, new
+                break
+            w, cur = cand, new
         self.a, self.b = float(w[0]), float(w[1])
         return self
 
@@ -150,7 +172,7 @@ class Platt:
         import numpy as np
 
         c = np.clip(_arr(x), EPS, 1 - EPS)
-        return 1 / (1 + np.exp(-(self.a * np.log(c / (1 - c)) + self.b)))
+        return 1 / (1 + np.exp(-np.clip(self.a * np.log(c / (1 - c)) + self.b, -700, 700)))
 
     def to_dict(self) -> dict[str, Any]:
         return {"method": "platt", "a": self.a, "b": self.b}

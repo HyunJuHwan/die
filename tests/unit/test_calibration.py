@@ -123,3 +123,14 @@ def test_run_report_on_synthetic_records() -> None:
     assert rep["calibrated"]["ece"] <= rep["raw"]["ece"]
     assert rep["brier_diff"]["groups"] == 8 and set(rep["feature_auroc"]) == {"mean", "min", "geo"}
     assert len(_chars(recs)) == 2 * len(recs)
+
+
+def test_platt_does_not_diverge_on_nearly_separable_data() -> None:
+    """Reproduction (EXP-010 run 1): undamped Newton diverged (a ~ 5e10) when confidences were
+    almost separable; the fitted map must stay finite and not be worse than the raw score."""
+    rng = np.random.default_rng(0)
+    x = 1 - 10 ** rng.uniform(-6, -0.3, 1300)  # heavy mass near 1 (like recogniser confidence)
+    y = (rng.uniform(size=1300) < 0.2 + 0.7 * (x > 0.95)).astype(float)  # step-like accuracy
+    cal = Platt().fit(x, y)
+    assert abs(cal.a) < 100 and abs(cal.b) < 1000
+    assert brier(cal.predict(x), y) <= brier(x, y) + 1e-9
