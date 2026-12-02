@@ -123,8 +123,8 @@ DocOCR v0.1 Baseline은 2026-11-30에 고정했다(OCR_BASELINE_REPORT.md). v0.2
 | 단계 | 내용 | 상태 |
 |---|---|---|
 | A. Baseline Freeze & 인프라 | v0.1 재측정(깨끗한 커밋), 데이터 5역할 분할(ADR-0013), 프로토콜 v0.2 지표·그룹 bootstrap, 캐시·resume·측정 락, GT-crop 인식 평가, 실험 레지스트리, 오류 분석, 경쟁 조사 보강, 원자료 백업 | 🚧 → 체크포인트 `docs/CHECKPOINT_DOCOCR_V02_STAGE_A.md`, 독립 리뷰 대기 |
-| B. 정확도 | EXP-003 crop 경계·parity → EXP-004 디코딩·공백 → EXP-009 Adaptive Resolution → EXP-002(축소). EXP-001은 조건부 | 🚧 측정 완료 → 체크포인트 `docs/CHECKPOINT_DOCOCR_V02_STAGE_B.md`. EXP-003·009·002 Rejected(EXP-009 영역 단위 재검출 Deferred), EXP-004 공백 bias(V2)는 Adopted 후보 — 독립 리뷰(D8) 후 기본값 변경, 선택적 beam은 Optional (R-012~R-014) |
-| C. 런타임 | EXP-007 ORT → EXP-008 FP16/INT8 → EXP-005+006(통합·축소) | ⏭ |
+| B. 정확도 | EXP-003 crop 경계·parity → EXP-004 디코딩·공백 → EXP-009 Adaptive Resolution → EXP-002(축소). EXP-001은 조건부 | ✅ 완료 → 체크포인트 `docs/CHECKPOINT_DOCOCR_V02_STAGE_B.md`. EXP-004 V2′(한글 줄 공백 bias) **채택**(ADR-0014, 기본값 변경 `5e11287`), 새 기준선 v0.2-B(R-015). EXP-003·009·002 Rejected(EXP-009 영역 단위 재검출 Deferred), 선택적 beam Optional |
+| C. 런타임 | EXP-007 ORT → EXP-008 FP16/INT8 → EXP-005+006(통합·축소) | 🚧 착수(2026-12-02, 사전 등록 v2) |
 | D. 적응형 | EXP-010 Confidence Calibration → EXP-011 Selective Retry | ⏭ |
 | E. 통합 | 채택 항목 통합, Combined Benchmark, 회귀, 라이선스 감사, v0.2 RC(로컬 태그), C++ 이식 노트 | ⏭ |
 

@@ -1,7 +1,7 @@
 # R-010: DocOCR v0.1 Frozen Baseline — 깨끗한 커밋에서 다시 잰 v0.1 (Stage A, A-8)
 
 - 트랙: Evaluation
-- 상태: 완료. Stage B 이후 모든 비교의 기준이다
+- 상태: 완료. Stage B의 비교 기준이었다. **2026-12-02 EXP-004 V2′ 채택(ADR-0014) 이후의 기준은 v0.2-B Baseline(R-015, `OCR_BASELINE_V02B.md`)이다.** 이 문서는 v0.1 이력으로 남긴다
 - 관련 코드: `evaluation/ocr_bench.py`, `evaluation/baseline_meta.py`, `evaluation/ocr_compare.py` (`diff_runs`, `compare`)
 - **Frozen Baseline 기준 run** (모두 깨끗한 트리, `baseline_eligible=true`, 원자료 `evaluation/reports/raw/`, git 제외, 해시 목록 `evaluation/reports/raw_manifests/`):
   - DocOCR CPU / CPU-t8: `ocr-20261201T060909Z-0814ea` (harness `0915e9b`)
