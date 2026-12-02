@@ -25,8 +25,11 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-VARIANTS = ("fp16", "opset13", "int8_dyn", "int8_qdq_minmax", "int8_qdq_pct")
-STATIC = ("int8_qdq_minmax", "int8_qdq_pct")
+VARIANTS = ("fp16", "opset13", "int8_dyn", "int8_qdq_minmax", "int8_qdq_pct",
+            "int8_qdq_minmax_fo", "int8_qdq_pct_fo")
+STATIC = ("int8_qdq_minmax", "int8_qdq_pct", "int8_qdq_minmax_fo", "int8_qdq_pct_fo")
+# v2 (registered b9dbe93): "_fo" = float output — the nodes from the graph output back to the
+# final Softmax stay float, so a recogniser still returns a per-frame distribution
 BUILDER_VERSION = "1"
 
 
@@ -99,6 +102,38 @@ def build_int8_dynamic(base13: Path, dst: Path, src: Path) -> dict[str, Any]:
     return _write_record(src, dst, "int8_dyn", opts)
 
 
+def output_chain_to_softmax(model: Any) -> list[str]:
+    """Names of the nodes from the (single) graph output back to and including the last
+    Softmax, through shape-only ops (Reshape / Transpose / Flatten / Squeeze / Unsqueeze).
+    Empty if the output is not produced by such a chain (e.g. a detector)."""
+    producer = {o: n for n in model.graph.node for o in n.output}
+    chain: list[str] = []
+    t = model.graph.output[0].name
+    while t in producer:
+        n = producer[t]
+        chain.append(n.name)
+        if n.op_type == "Softmax":
+            return chain
+        if n.op_type not in ("Reshape", "Transpose", "Flatten", "Squeeze", "Unsqueeze"):
+            return []
+        t = n.input[0]
+    return []
+
+
+def _named_copy(base13: Path, dst: Path) -> Path:
+    """Copy of ``base13`` where every unnamed node gets a stable name (node exclusion works by
+    name; the version converter leaves inserted nodes unnamed)."""
+    import onnx
+
+    m = onnx.load(str(base13))
+    for i, n in enumerate(m.graph.node):
+        if not n.name:
+            n.name = f"dio_{i}_{n.op_type}"
+    tmp = dst.with_name(dst.stem + ".named-input.onnx")
+    onnx.save(m, str(tmp))
+    return tmp
+
+
 def build_int8_static(base13: Path, dst: Path, src: Path, variant: str,
                       batches: Callable[[], Any], calib_note: dict[str, Any]) -> dict[str, Any]:
     """``batches()`` yields input dicts ``{input_name: float32 array}`` (calibration data)."""
@@ -117,20 +152,32 @@ def build_int8_static(base13: Path, dst: Path, src: Path, variant: str,
         def get_next(self) -> dict[str, Any] | None:
             return next(self.it, None)
 
+    import onnx
+
     method = {"int8_qdq_minmax": CalibrationMethod.MinMax,
-              "int8_qdq_pct": CalibrationMethod.Percentile}[variant]
+              "int8_qdq_pct": CalibrationMethod.Percentile}[variant.removesuffix("_fo")]
+    qin, exclude = base13, []
+    if variant.endswith("_fo"):
+        qin = _named_copy(base13, dst)
+        exclude = output_chain_to_softmax(onnx.load(str(qin)))
     # MinMax keeps only per-tensor min/max scalars (ReduceMin/ReduceMax outputs), so no memory
     # cap is needed. (ORT 1.32's CalibMaxIntermediateOutputs discards the collected batch
     # without computing ranges -> "No data is collected"; not used.) Percentile keeps the full
     # activations for its histograms, so the caller caps its det inputs (recorded).
-    extra: dict[str, Any] = ({"CalibMovingAverage": False} if variant == "int8_qdq_minmax"
+    extra: dict[str, Any] = ({"CalibMovingAverage": False} if "minmax" in variant
                              else {"CalibPercentile": 99.99})
     opts = {"quant_format": "QDQ", "activation_type": "QUInt8", "weight_type": "QInt8",
             "per_channel": True, "calibrate_method": method.name, "extra_options": extra,
-            "base": base13.name, "base_sha256": _sha256(base13)}
-    quantize_static(str(base13), str(dst), Reader(), quant_format=QuantFormat.QDQ,
-                    activation_type=QuantType.QUInt8, weight_type=QuantType.QInt8,
-                    per_channel=True, calibrate_method=method, extra_options=extra)
+            "base": base13.name, "base_sha256": _sha256(base13),
+            "nodes_to_exclude": exclude, "unnamed_nodes_named": qin != base13}
+    try:
+        quantize_static(str(qin), str(dst), Reader(), quant_format=QuantFormat.QDQ,
+                        activation_type=QuantType.QUInt8, weight_type=QuantType.QInt8,
+                        per_channel=True, calibrate_method=method, extra_options=extra,
+                        nodes_to_exclude=exclude)
+    finally:
+        if qin != base13:
+            qin.unlink(missing_ok=True)
     return _write_record(src, dst, variant, opts, {"calibration": calib_note})
 
 

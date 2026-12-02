@@ -130,7 +130,8 @@ def _compare(orig: Path, derived: Path, inputs: list[Any], device: Device, kind:
                 agree / total if total else None}
 
 
-def build_all(log: Any = print, max_pages: int | None = None) -> dict[str, Any]:
+def build_all(log: Any = print, max_pages: int | None = None,
+              static: tuple[str, ...] = ("int8_qdq_minmax", "int8_qdq_pct")) -> dict[str, Any]:
     from document_intelligence.adapters.ocr.model_variants import (
         build_int8_static,
         load_variant,
@@ -159,9 +160,9 @@ def build_all(log: Any = print, max_pages: int | None = None) -> dict[str, Any]:
             res[v] = {"record": rec, "check": _compare(src, p, check, dev, kind)}
             log(f"[variants] {kind} {v}: {res[v]['check']}")
         base13, _ = load_variant(src, derived, "opset13")
-        for v in ("int8_qdq_minmax", "int8_qdq_pct"):
+        for v in static:
             dst = variant_path(src, derived, v)
-            use = inputs if v == "int8_qdq_minmax" else _homogeneous(kind, inputs)
+            use = inputs if "minmax" in v else _homogeneous(kind, inputs)
             rec = build_int8_static(base13, dst, src, v, _feeder(use),
                                     {**note, "inputs_used": len(use),
                                      "input_shapes": sorted({tuple(u.shape) for u in use})})
@@ -175,8 +176,11 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - build entr
     ap = argparse.ArgumentParser()
     ap.add_argument("--out")
     ap.add_argument("--max-pages", type=int)
+    ap.add_argument("--static", default="int8_qdq_minmax,int8_qdq_pct",
+                    help="static INT8 variants to (re)build")
     a = ap.parse_args(argv)
-    res = build_all(log=lambda m: print(m, file=sys.stderr), max_pages=a.max_pages)
+    res = build_all(log=lambda m: print(m, file=sys.stderr), max_pages=a.max_pages,
+                    static=tuple(a.static.split(",")))
     text = json.dumps(res, indent=1, default=str)
     if a.out:
         Path(a.out).write_text(text, encoding="utf-8")

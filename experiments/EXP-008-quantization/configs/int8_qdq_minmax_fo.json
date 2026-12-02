@@ -1,0 +1,4 @@
+{
+ "_comment": "EXP-008 v2 (registered b9dbe93): INT8 static QDQ minmax, recogniser final Softmax kept float; det + rec (CPU)",
+ "model_variant": {"det": "int8_qdq_minmax", "rec": "int8_qdq_minmax_fo"}
+}

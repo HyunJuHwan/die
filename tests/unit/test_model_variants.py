@@ -80,3 +80,23 @@ def test_config_field_keeps_default_hash() -> None:
     from document_intelligence.pipeline.dococr import V02_FIELDS, DocOCRConfig
 
     assert V02_FIELDS["model_variant"] is None and DocOCRConfig().model_variant is None
+
+
+def test_output_chain_to_softmax_finds_the_final_softmax() -> None:
+    from onnx import TensorProto, helper
+
+    from document_intelligence.adapters.ocr.model_variants import output_chain_to_softmax
+
+    x = helper.make_tensor_value_info("x", TensorProto.FLOAT, [2, 3, 4])
+    y = helper.make_tensor_value_info("y", TensorProto.FLOAT, [2, 3, 4])
+    shape = helper.make_tensor("s", TensorProto.INT64, [2], [6, 4])
+    back = helper.make_tensor("b", TensorProto.INT64, [3], [2, 3, 4])
+    nodes = [helper.make_node("Relu", ["x"], ["r"], name="relu"),
+             helper.make_node("Reshape", ["r", "s"], ["f"], name="flat"),
+             helper.make_node("Softmax", ["f"], ["sm"], name="sm", axis=1),
+             helper.make_node("Reshape", ["sm", "b"], ["y"], name="unflat")]
+    m = helper.make_model(helper.make_graph(nodes, "g", [x], [y], initializer=[shape, back]))
+    assert output_chain_to_softmax(m) == ["unflat", "sm"]
+    sig = helper.make_node("Sigmoid", ["r"], ["y"], name="sig")
+    m2 = helper.make_model(helper.make_graph([nodes[0], sig], "g", [x], [y]))
+    assert output_chain_to_softmax(m2) == []
