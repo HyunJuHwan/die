@@ -13,6 +13,7 @@
 version: 1
 updated: "2026-12-02"
 change_log:
+  - "2026-12-02 Stage C 착수 전(측정 결과를 보기 전) EXP-007·EXP-008·EXP-005(+006) preregistration_v2 등록: 기준은 v0.2-B 기본값. 지연 판정은 교차 순서 반복 run(Stage B에서 잰 run 간 변동 근거), 파생 모델은 원본 FP32 유지·해시·변환 설정 기록, INT8 calibration은 DocLayNet·smoke Tuning만"
   - "2026-12-02 EXP-004 adopted(V2'): 기본값 space_bias_ko 2.0, space_bias_lat 0 (ADR-0014). 영어 Inconclusive. 새 Baseline v0.2-B는 별도 기록(R-015)"
   - "2026-12-02 D8 리뷰 1차 수정·재측정 결과를 EXP-004 review_round1에 기록. 채택 후보는 V2'(주인 결정), 기본값은 바꾸지 않음. V2 판정 기준·β 값 불변"
   - "2026-12-02 주인 결정(Item #16)에 따른 EXP-004 후보 변경을 V2' 측정 전에 등록: V2' = β_ko +2.0, β_lat 0(영어·라틴 줄 보정 안 함). β_ko 범위 확장은 향후 과제(future_work). 결과를 보고 값을 바꾼 것이 아니다"
@@ -252,7 +253,7 @@ experiments:
     stage: C
     priority: 5
     kind: [runtime, memory]
-    status: planned
+    status: in_progress
     hypothesis: >-
       H7-1 CPU intra-op 8스레드 권장값(-15–47% 실측). H7-2 DocOCR CUDA VRAM 과다(공식의
       1.7–3.3배)의 원인 후보 = ORT arena 확장 전략·상한(미검증, 승인 §8: 검증 없이 확정 금지).
@@ -270,13 +271,53 @@ experiments:
     adoption_decision: pending
     reproduction_command: pending
     heldout_openings: []
+    preregistration_v2:
+      registered: "2026-12-02, before any Stage C measurement (baseline = v0.2-B default, ADR-0014)"
+      baseline: "v0.2-B default (space_bias_ko 2.0, greedy) — dococr-cuda / dococr-cpu in the same session"
+      components: >-
+        (A) VRAM cause verification, one CUDA EP option at a time vs the current options
+        (cudnn_conv_algo_search=EXHAUSTIVE, cudnn_conv_use_max_workspace=1,
+        arena_extend_strategy=kNextPowerOfTwo, gpu_mem_limit unlimited, use_tf32=0):
+        A1 cudnn_conv_use_max_workspace=0; A2 arena_extend_strategy=kSameAsRequested;
+        A3 cudnn_conv_algo_search=HEURISTIC; A4 combination of the options that reduce peak VRAM.
+        gpu_mem_limit is used only after documenting what it bounds (ORT docs: the BFC arena only, not
+        cuDNN workspace / CUDA context). Stage-wise decomposition (fresh process, 3 runs: session
+        create, det first run, det peak, rec warm-up, rec peak by batch, post-inference, after release),
+        device-wide NVML only (WDDM: no per-process VRAM; recorded as a tool limit).
+        (B) CPU threads: intra_op {default, 8, 12} (inter_op 1), each in >= 2 independent runs
+        (Stage A: CPU-t8 run-to-run variation up to 28 %).
+        (C) Recognition output reduction (derived ONNX, original FP32 kept): append on-device
+        reductions to the rec graph and return per frame [top-2 values, top-2 indices, p_space,
+        row sum] instead of the full T x 11,947 softmax. Path separation (approval §8):
+        greedy-only fast path (incl. the Korean space bias) uses the reduced outputs; prefix beam,
+        selective beam, confidence calibration and debug / numerical parity keep the full output
+        (original model). Information check before timing: labels of the biased greedy need p_space
+        and the best non-space class -> exact from top-2 + p_space; probabilities need Z_t = row sum
+        + p_space (e^b - 1); the on-device float32 row sum differs from the float64 host sum, so
+        scores may differ (quantified, labels must not).
+      explore: "dev profile (CUDA for A/C, CPU for B), predictions compared page by page with the default"
+      acceptance_runtime: >-
+        Output parity first: page texts identical to the default on dev and legacy_full (A, B, C);
+        for C additionally scores within 1e-5 absolute (else reported). Then latency: CUDA page P50
+        and paired per-page median improve by >= 5 % in each of >= 3 alternating-order runs
+        (Stage B: default-vs-default paired median varies -2.1..+3.8 %); CPU >= 10 % in each of >= 2
+        independent runs.
+      acceptance_memory: >-
+        Peak device VRAM delta (load -> end of legacy_full, fresh process) reduced by >= 20 % in 3
+        fresh-process runs with page texts identical and CUDA P50 regression <= +7 %.
+      status_rule: >-
+        Adopted (default) = parity + the runtime or memory acceptance above, confirmed on legacy_full
+        and validation (CUDA/CPU latency on validation only as a second check, purpose logged).
+        Optional = parity and improvement only on one path / one hardware-specific setting (e.g. CPU
+        threads tied to this hybrid CPU). Rejected = no improvement beyond variation or parity broken.
+        Any default change stops the stage for an independent review before the change.
   - id: EXP-008
     dir: EXP-008-quantization
     title: FP16 (GPU) / INT8 (CPU)
     stage: C
     priority: 6
     kind: [runtime, memory, accuracy]
-    status: planned
+    status: in_progress
     hypothesis: "H8-1 rec(+det) FP16으로 CUDA rec_infer -30%, VRAM 감소, 정확도 parity 허용 오차 내. H8-2 CPU INT8 동적/정적은 depthwise conv 많은 경량 모델이라 정확도 손실 위험"
     references: [ONNX_RUNTIME.md, "onnxruntime.transformers.float16 / onnxruntime.quantization"]
     data: {explore: dev, decide: validation, calibration_data: "INT8 정적 보정: smoke 합성 + DocLayNet(CDLA-P). KDoc은 D1 미확인 → 사용 안 함"}
@@ -290,13 +331,42 @@ experiments:
     adoption_decision: pending
     reproduction_command: pending
     heldout_openings: []
+    preregistration_v2:
+      registered: "2026-12-02, before any Stage C measurement"
+      derived_models: >-
+        Original FP32 ONNX kept unchanged and hash-verified at load. Derived models are written under
+        models/derived/ (git-ignored) with a JSON record: source SHA-256, tool and version
+        (onnxruntime.transformers.float16 / onnxruntime.quantization, ORT 1.32.0, onnx 1.23.2),
+        all conversion options, output SHA-256. Licence and attribution follow the source model
+        (PP-OCRv5, Apache-2.0); LICENSE_INVENTORY gets a row for derived artefacts. No downloads.
+        TensorRT is not used.
+      fp16: >-
+        GPU only. rec FP16 (keep_io_types=True, op block list recorded), det FP16, both. Actual EP and
+        any CPU fallback nodes checked with the ORT profiler (EP per node, Memcpy count).
+      int8: >-
+        CPU only. (1) dynamic quantization (weights int8); (2) static QDQ quantization with
+        calibration data ONLY from DocLayNet v0.2 tuning + smoke tuning pages (owner decision:
+        KDoc never used for calibration); calibration method MinMax and Percentile 99.99 recorded.
+        Conv / depthwise handling and excluded nodes recorded.
+      explore: "dev profile; GT-crop receval on dev for recognition-only effects (CER, ws F1, FCR vs FP32 decoding of the same crops)"
+      acceptance: >-
+        FP16 (CUDA selectable setting, not necessarily default): KDoc strict presence on validation
+        non-inferior (paired CI lower > -2.0pt), legacy DocLayNet aligned CER CI upper <= +0.3pt,
+        rec_infer -20 % or better in each of >= 3 alternating runs, space-bias interaction reported
+        (ws F1 and FCR on GT-crop). INT8: same accuracy margins and CPU page P50 -20 % or better in
+        each of >= 2 independent runs.
+      status_rule: >-
+        Adopted (default for that device) only if accuracy non-inferior AND the speed criterion;
+        Optional = non-inferior and faster but below the criterion or only point-estimate
+        non-inferior; Rejected = accuracy beyond a margin or no speed gain. A default change stops
+        the stage for an independent review.
   - id: EXP-005
     dir: EXP-005-006-batching-bucketing
     title: Dynamic Batching + Aspect Ratio Bucketing (통합·축소)
     stage: C
     priority: 7
     kind: [runtime, memory]
-    status: planned
+    status: in_progress
     hypothesis: "메모리 인식 배치와 폭 버킷이 VRAM·arena 단편화를 줄인다. 배치 구성이 인식 텍스트를 바꾸는지(패딩 폭 의존)를 EXP-003과 함께 확인한다"
     references: [ONNX_RUNTIME.md E6, COMPETITIVE_RESEARCH.md §9.2]
     data: {measure: dev}
@@ -310,6 +380,17 @@ experiments:
     adoption_decision: pending
     reproduction_command: pending
     heldout_openings: []
+    preregistration_v2:
+      registered: "2026-12-02, before any Stage C measurement; reduced scope (approval D13: 통합·축소)"
+      candidates: >-
+        rec batch size {6 (default), 12, 16} with the existing ratio sort; width bucketing (batch width
+        padded up to a multiple of 64 px within a sorted batch) — measured after EXP-007 settles.
+      metrics: "rec latency, CUDA page P50, Peak VRAM (fresh process), padding columns, text change rate vs batch 1 (Stage B: batch 6 vs 1 changes 2 % of lines on parity pages)"
+      acceptance: >-
+        Effect if CUDA P50 -5 % in each of >= 3 alternating runs or Peak VRAM -20 % (3 fresh runs) with
+        accuracy non-inferior (KDoc strict / DocLayNet CER margins on dev, then validation). If the
+        latency difference after EXP-007 is within 5 %: closed as no effect (pre-registered).
+      status_rule: "Adopted / Optional / Rejected as EXP-007; EXP-006 is reported inside EXP-005"
   - id: EXP-006
     dir: EXP-005-006-batching-bucketing
     title: Aspect Ratio Bucketing (EXP-005와 통합)
