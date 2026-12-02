@@ -131,4 +131,4 @@ DocOCR v0.1 Baseline은 2026-11-30에 고정했다(OCR_BASELINE_REPORT.md). v0.2
 - 실험 순서는 승인 D13을 따른다. Stage A 오류 분석 결과로 조정할 수 있고, 조정하면 근거를 `experiments/registry.yaml`과 체크포인트에 남긴다.
 - 읽기 순서 문제와 다단 문서의 높은 page CER은 DocLayout / DocStructure 과제로 관리한다(v0.2 범위 밖).
 - 사전에 없는 문자(「」 ○ ■ 원문자 등)의 근본 해결은 v0.3 모델 연구 후보다(Korean Document Character Coverage, Recognition Head Expansion, CTC Vocabulary Design, Synthetic Text Data, Domain Fine-tuning). v0.2에서는 상한 효과만 계산한다.
-- 향후 연구 과제(주인 결정 2026-12-01, `docs/plans/DocOCR v0.2 주인 결정 2026-12-01.md`): KDoc 활용 확대(보정 학습·confidence calibration·INT8 calibration은 이번 Milestone에서 하지 않음), 영어 실문서 평가셋(특히 Final Blind) 보강(추가 다운로드는 별도 승인). EXP-004 β_ko 후보 범위 확장(주인 결정 2026-12-02: 지금은 하지 않음, 하게 되면 새 버전 사전 등록·KDoc 미사용).
+- 향후 연구 과제(주인 결정 2026-12-01, `docs/plans/DocOCR v0.2 주인 결정 2026-12-01.md`): KDoc 활용 확대(보정 학습·confidence calibration·INT8 calibration은 이번 Milestone에서 하지 않음), 영어 실문서 평가셋(특히 Final Blind) 보강(추가 다운로드는 별도 승인). EXP-004 β_ko 후보 범위 확장(주인 결정 2026-12-02: 지금은 하지 않음, 하게 되면 새 버전 사전 등록·KDoc 미사용). FP16·TensorRT 재검토(이번 Milestone에서는 하지 않음, TensorRT 미승인). CPU 12스레드는 이 PC 하드웨어 종속 권장값(EXP-007 B, 기본값 아님).
