@@ -22,10 +22,12 @@ from typing import Any
 from document_intelligence.runtime.onnx_session import Device
 
 CALIB_DATASETS = ("doclaynet_en_v02", "smoke")  # never kdoc (owner decision 2026-12-01)
-# Percentile calibration keeps every activation in RAM (histograms): det 6 pages, rec 24
-# batches (the full 128 rec batches exhausted 32 GB RAM, 2026-12-02); evenly spaced subsets
+# Percentile calibration keeps every activation in RAM (histograms) and needs equal shapes:
+# det 6 pages (one 960 px centre tile each), rec 24 full batches padded to one width (the full
+# 128 rec batches exhausted 32 GB RAM, 2026-12-02); see _homogeneous
 PCT_DET_PAGES = 6
 PCT_REC_BATCHES = 24
+PCT_TILE = 960
 
 
 def calibration_samples(max_pages: int | None = None) -> list[Any]:
@@ -69,6 +71,30 @@ def collect_inputs(samples: list[Any], rec_batches_per_page: int = 4
             bw = rec_batch_width(part, rec.spec)
             rec_in.append(np.stack([resize_norm_rec(c, bw, rec.spec)[0] for c in part]))
     return det_in, rec_in
+
+
+def _homogeneous(kind: str, inputs: list[Any]) -> list[Any]:
+    """Percentile (histogram) calibration in ORT 1.32 stacks the activations of all inputs and
+    fails on varying shapes, and keeps them all in RAM. So: det -> one centre tile of
+    PCT_TILE x PCT_TILE from each of PCT_DET_PAGES evenly spaced pages (real page content,
+    same normalisation); rec -> PCT_REC_BATCHES evenly spaced full batches, right-padded with 0
+    (the recogniser's own padding value) to their common width."""
+    import numpy as np
+
+    if kind == "det":
+        sel = inputs[:: max(1, len(inputs) // PCT_DET_PAGES)][:PCT_DET_PAGES]
+        out = []
+        for x in sel:
+            h, w = x.shape[2], x.shape[3]
+            t = min(PCT_TILE, h - h % 32, w - w % 32)
+            y0, x0 = (h - t) // 2 // 32 * 32, (w - t) // 2 // 32 * 32
+            out.append(np.ascontiguousarray(x[:, :, y0:y0 + PCT_TILE, x0:x0 + PCT_TILE]))
+        size = min(o.shape[2] for o in out), min(o.shape[3] for o in out)
+        return [np.ascontiguousarray(o[:, :, :size[0], :size[1]]) for o in out]
+    full = [b for b in inputs if b.shape[0] == max(x.shape[0] for x in inputs)]
+    sel = full[:: max(1, len(full) // PCT_REC_BATCHES)][:PCT_REC_BATCHES]
+    width = max(b.shape[3] for b in sel)
+    return [np.pad(b, ((0, 0), (0, 0), (0, 0), (0, width - b.shape[3]))) for b in sel]
 
 
 def _feeder(inputs: list[Any]) -> Callable[[], Iterator[dict[str, Any]]]:
@@ -135,10 +161,10 @@ def build_all(log: Any = print, max_pages: int | None = None) -> dict[str, Any]:
         base13, _ = load_variant(src, derived, "opset13")
         for v in ("int8_qdq_minmax", "int8_qdq_pct"):
             dst = variant_path(src, derived, v)
-            cap = PCT_DET_PAGES if kind == "det" else PCT_REC_BATCHES
-            use = inputs if v == "int8_qdq_minmax" else inputs[:: max(1, len(inputs) // cap)][:cap]
+            use = inputs if v == "int8_qdq_minmax" else _homogeneous(kind, inputs)
             rec = build_int8_static(base13, dst, src, v, _feeder(use),
-                                    {**note, "inputs_used": len(use)})
+                                    {**note, "inputs_used": len(use),
+                                     "input_shapes": sorted({tuple(u.shape) for u in use})})
             res[v] = {"record": rec, "check": _compare(src, dst, check, "cpu", kind)}
             log(f"[variants] {kind} {v}: {res[v]['check']}")
         out["models"][kind] = res
