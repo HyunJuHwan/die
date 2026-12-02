@@ -13,6 +13,7 @@
 version: 1
 updated: "2026-12-02"
 change_log:
+  - "2026-12-02 EXP-011 preregistration_v2 등록(구현·측정 전): EXP-010 calibrator(Optional)로 선택하는 줄 단위 재시도 — beam/pad2/pad1/rot180, 예산 30%·1회·후보 4, δ 이상일 때만 교체(원본 보존), 미달 시 UNCERTAIN. Stage B 기각 여백은 '선택적 적용' 새 가설로만"
   - "2026-12-02 EXP-010 결과 기록: optional(실문서 줄 confidence ECE −75~−85%, 합성은 효과 없음 → 사전 등록 Adopted 조건 미충족), 검출 calibration rejected. 1차 run은 Platt 발산 버그로 다시 측정"
   - "2026-12-02 Stage D 착수 전(측정·데이터 생성 전) EXP-010 preregistration_v2 등록: KDoc은 적합에 쓰지 않고 고정된 calibrator 평가(presence test proxy)에만, 적합 = 새 합성 smoke seed 2–5 + DocLayNet Tuning, 평가 = DocLayNet legacy + smoke seed 1 + KDoc validation/legacy"
   - "2026-12-02 EXP-005·006 결과 기록: rejected(효과 없음, 사전 등록 종료 규칙). Stage C 종료 — 기본값 변경 후보 없음"
@@ -498,7 +499,7 @@ experiments:
     stage: D
     priority: 9
     kind: [retry]
-    status: planned
+    status: in_progress
     hypothesis: "H11-1 보정 confidence 하위 줄만 재추론(대체 crop/여백, 고해상도, beam, 180°)하면 추가 비용 ≤ 20%로 오류 일부를 고치고 FCR은 고친 비율보다 충분히 낮다"
     references: [EXP-003/004/009/010 결과]
     data: {explore: dev, decide: validation}
@@ -512,6 +513,50 @@ experiments:
     adoption_decision: pending
     reproduction_command: pending
     heldout_openings: []
+    preregistration_v2:
+      registered: "2026-12-02, after the EXP-010 results (de44018) and BEFORE any EXP-011 implementation or measurement"
+      baseline: "v0.2-B default (V2' greedy + Korean space bias) in the same run"
+      reuse: >-
+        Only validated components: the adopted V2' decoding, the Optional selective prefix beam
+        (V1 / V3 machinery) and the EXP-010 E2E line calibrator (Optional; Platt on the mean char
+        probability, fitted without KDoc). Stage B rejected crop policies (fixed padding) enter only
+        as a NEW hypothesis H11-2 "selective application to low-confidence lines"; their rejection as
+        fixed policies stays valid. Rejected Stage C items (FP16 / INT8 / reduced output) are not used.
+      hypotheses: >-
+        H11-1 re-reading only low calibrated-confidence lines with alternative decodings / crops and
+        keeping an alternative only when its calibrated confidence is clearly higher fixes errors at
+        <= 20 % extra page time, with false corrections <= fixed / 3. H11-2 fixed padding that was
+        rejected as a global policy helps as a per-line alternative.
+      mechanism: >-
+        Trigger: E2E calibrated line confidence < tau. Budget: lines sorted by calibrated confidence,
+        at most ceil(0.30 x page lines) retried, one round only (no recursion), at most 4 candidates
+        per line. Candidates: 'beam' (prefix beam width 8 with the same space bias, original crop,
+        batch 1), 'pad2' / 'pad1' (crop of the same box padded by 2 / 1 px), 'rot180' (crop rotated
+        180 degrees). Selection: the candidate with the highest calibrated confidence replaces the
+        original only if it is non-empty and its calibrated confidence exceeds the original by >=
+        delta; otherwise the original is kept. Every replacement keeps the original text, the variant
+        and both confidences in a correction record; a line still below tau after retry is flagged
+        UNCERTAIN (status UNCERTAIN in UDR), its text unchanged. Detection, line order and
+        unretried lines are untouched.
+      grid: "tau in {0.5, 0.6, 0.7} x delta in {0.02, 0.05, 0.10} x variant set in {all4 = beam+pad2+pad1+rot180, crops3 = pad2+pad1+rot180} (18 configurations)"
+      selection_on_tuning: >-
+        dev profile (KDoc tuning, DocLayNet v0.2 tuning, smoke seed 0 — Tuning role; allowed for
+        parameter selection, no learning), CUDA, same run as the default: choose exactly ONE
+        configuration that maximises dev KDoc strict presence subject to (a) false corrections <=
+        fixed / 3 counted on dev KDoc tests and dev GT-matched lines (DocLayNet + smoke), (b) dev page
+        P50 extra <= 20 %; ties -> lower extra time. If none satisfies (a) and (b): no candidate,
+        validation not opened.
+      metrics: "KDoc strict presence (primary), tests fixed / broken (fail->pass / pass->fail vs default), GT-matched line fixed / false corrections, accuracy after retry, retried-line ratio, replacement ratio, UNCERTAIN ratio, extra page time (paired), decode / retry stage ms"
+      decision: >-
+        validation profile (KDoc 43 groups, purpose logged) + legacy_full (DocLayNet 11 groups CER
+        non-inferiority, legacy KDoc, GT-matched line FCR) + 3 alternating-order CUDA runs for cost.
+      status_rule: >-
+        Adopted candidate (would become a default) = KDoc validation strict paired CI lower > 0 AND
+        false corrections <= fixed / 3 (validation tests and legacy GT-matched lines) AND paired page
+        P50 extra <= 20 % in each of 3 alternating runs AND legacy DocLayNet aligned CER CI upper <=
+        +0.3pt -> stop before any default change (independent review). Optional = safe (FCR rule met,
+        no accuracy loss) with a positive point estimate but CI including 0, or cost > 20 %.
+        Rejected = FCR rule violated or accuracy worse. Inconclusive = insufficient groups.
   - id: EXP-001
     dir: EXP-001-adaptive-preprocessing
     title: Adaptive Image Preprocessing (조건부)
