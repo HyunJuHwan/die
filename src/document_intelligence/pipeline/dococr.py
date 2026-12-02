@@ -64,10 +64,13 @@ class DocOCRConfig:
     rec_sort_by_ratio: bool = True
     decoder: Literal["greedy", "beam", "selective"] = "greedy"
     beam_width: int = 8
-    # EXP-004 decoding policy (ocr.ctc.DecodePolicy); 0 / defaults = v0.1 behaviour
+    # EXP-004 decoding policy (ocr.ctc.DecodePolicy). Default since v0.2-B (ADR-0014, EXP-004
+    # V2' adopted 2026-12-02): space bias +2.0 on lines whose unbiased greedy text contains
+    # Hangul; Latin lines are not corrected (beta_lat 0, English effect Inconclusive). The v0.1
+    # behaviour is space_bias_ko=0.0 (experiments/EXP-004*/configs/v01_greedy.json).
     sel_tau: float = 0.0
     sel_margin: float = 0.0
-    space_bias_ko: float = 0.0
+    space_bias_ko: float = 2.0
     space_bias_lat: float = 0.0
     # EXP-003 recognition crop policy (ocr.crop_policy.CropPolicy); None = v0.1 behaviour
     crop_policy: CropPolicy | None = None
@@ -102,8 +105,10 @@ class DocOCRConfig:
                             space_bias_lat=self.space_bias_lat)
 
 
-# Fields added in v0.2 (EXP-003/004/009). They are left out of ``config_sha256`` while they
-# hold their default, so a default configuration keeps the v0.1 hash (cache keys, resume).
+# Fields added in v0.2 (EXP-003/004/009) with their **v0.1-equivalent** values. A field is left
+# out of ``config_sha256`` only while it holds that value, so a v0.1-equivalent configuration
+# keeps the v0.1 hash (cache keys, resume), while the v0.2-B default (space_bias_ko 2.0) gets a
+# new hash and can never be served v0.1 predictions from the cache.
 V02_FIELDS: dict[str, Any] = {"sel_tau": 0.0, "sel_margin": 0.0, "space_bias_ko": 0.0,
                               "space_bias_lat": 0.0, "crop_policy": None, "det_two_pass": None}
 

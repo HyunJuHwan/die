@@ -1,0 +1,5 @@
+{
+ "_comment": "v0.1 / Frozen Baseline decoding (plain greedy, no space bias). Since v0.2-B the default has space_bias_ko 2.0 (ADR-0014); this config reproduces the v0.1 behaviour and the v0.1 config_sha256.",
+ "space_bias_ko": 0.0,
+ "space_bias_lat": 0.0
+}

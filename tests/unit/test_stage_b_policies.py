@@ -142,8 +142,12 @@ def test_config_accepts_json_dicts_and_keeps_default_hash_fields() -> None:
     assert isinstance(c.crop_policy, CropPolicy) and c.crop_policy.pad_y_px == 2.0
     pol = DocOCRConfig(decoder="selective", sel_tau=0.7, space_bias_ko=0.5).decode_policy()
     assert pol == DecodePolicy(mode="selective", sel_tau=0.7, space_bias_ko=0.5)
+    # v0.2-B default (ADR-0014): only the Korean space bias differs from v0.1
     d = DocOCRConfig()
-    assert all(getattr(d, k) == v for k, v in V02_FIELDS.items())
+    assert (d.space_bias_ko, d.space_bias_lat, d.decoder) == (2.0, 0.0, "greedy")
+    assert [k for k, v in V02_FIELDS.items() if getattr(d, k) != v] == ["space_bias_ko"]
+    v01 = DocOCRConfig(space_bias_ko=0.0)
+    assert all(getattr(v01, k) == v for k, v in V02_FIELDS.items())
 
 
 @pytest.mark.parametrize("beta", [-2.0, -1.0, -0.25, 0.25, 1.0, 2.0])
