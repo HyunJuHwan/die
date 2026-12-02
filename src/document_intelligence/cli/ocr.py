@@ -296,8 +296,8 @@ def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     d = osub.add_parser("dataset", help="OCR evaluation sets")
     dsub = d.add_subparsers(dest="ocr_dataset_cmd", required=True)
     b = dsub.add_parser("build")
-    b.add_argument("--name", choices=["smoke", "doclaynet_en", "kdoc_ko", "kdoc_ko_v02",
-                                      "doclaynet_en_v02", "all"], default="all")
+    b.add_argument("--name", choices=["smoke", "smoke_calib", "doclaynet_en", "kdoc_ko",
+                                      "kdoc_ko_v02", "doclaynet_en_v02", "all"], default="all")
     b.add_argument("--dpi", type=float, default=200.0)
     b.set_defaults(func=_cmd_dataset)
 
