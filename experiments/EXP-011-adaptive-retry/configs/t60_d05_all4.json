@@ -1,0 +1,15 @@
+{
+ "_comment": "EXP-011 grid (pre-registered cbb740f): tau 0.6, delta 0.05, variants all4",
+ "retry": {
+  "calibrator": "experiments/EXP-010-confidence-calibration/calibrators.json",
+  "tau": 0.6,
+  "delta": 0.05,
+  "max_fraction": 0.3,
+  "variants": [
+   "beam",
+   "pad2",
+   "pad1",
+   "rot180"
+  ]
+ }
+}

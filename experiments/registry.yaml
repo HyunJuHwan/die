@@ -557,6 +557,7 @@ experiments:
         +0.3pt -> stop before any default change (independent review). Optional = safe (FCR rule met,
         no accuracy loss) with a positive point estimate but CI including 0, or cost > 20 %.
         Rejected = FCR rule violated or accuracy worse. Inconclusive = insufficient groups.
+      clarification_before_measurement: "2026-12-02, after a 4-page sanity run on legacy pages and before any grid / validation measurement: a candidate whose normalised text equals the original's changes nothing (no correction, confidences kept; flag retry_same_text). Otherwise most 'replacements' were the same text with a higher confidence, i.e. not corrections"
   - id: EXP-001
     dir: EXP-001-adaptive-preprocessing
     title: Adaptive Image Preprocessing (조건부)

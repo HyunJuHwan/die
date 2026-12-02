@@ -42,7 +42,7 @@ if TYPE_CHECKING:
     F32Array = NDArray[np.float32]
 
 STAGES = ("load_image", "det_preprocess", "det_infer", "det_postprocess", "crop",
-          "rec_preprocess", "rec_infer", "rec_decode", "postprocess")
+          "rec_preprocess", "rec_infer", "rec_decode", "retry", "postprocess")
 
 REC_MODELS: dict[str, str] = {
     # language/script hint -> recogniser model id (extension point: add a row + a toml card)
@@ -88,6 +88,9 @@ class DocOCRConfig:
     # EXP-008: derived precision variants per model, e.g. {"det": "fp16", "rec": "fp16"} or
     # {"rec": "int8_dyn"} (adapters/ocr/model_variants.py); None = original FP32 files
     model_variant: dict[str, str] | None = None
+    # EXP-011 selective retry: {"calibrator": "<repo path to EXP-010 calibrators.json>", "tau",
+    # "delta", "max_fraction", "variants"}; None = off (pipeline/retry.py)
+    retry: dict[str, Any] | None = None
     rec_score_thresh: float = 0.0  # lines below are kept but flagged, never silently dropped
     dedupe: bool = True
     intra_op_threads: int | None = None
@@ -123,7 +126,7 @@ class DocOCRConfig:
 V02_FIELDS: dict[str, Any] = {"sel_tau": 0.0, "sel_margin": 0.0, "space_bias_ko": 0.0,
                               "space_bias_lat": 0.0, "crop_policy": None, "det_two_pass": None,
                               "cuda_ep_options": None, "rec_output": "full",
-                              "model_variant": None, "rec_width_bucket": 0}
+                              "model_variant": None, "rec_width_bucket": 0, "retry": None}
 
 
 @dataclass
@@ -378,6 +381,16 @@ class DocOCREngine:
             if ln.rec_score < cfg.rec_score_thresh:
                 ln.flags.append("low_confidence")
             lines.append(ln)
+        if cfg.retry and lines:
+            from document_intelligence.pipeline.retry import RetryPolicy, retry_page
+
+            if getattr(self, "_retry_policy", None) is None:
+                from document_intelligence.evaluation.datasets import REPO_ROOT
+
+                self._retry_policy = RetryPolicy.from_config(cfg.retry, REPO_ROOT)
+            tr = time.perf_counter()
+            retry_page(self, img, boxes, lines, self._retry_policy)
+            timings["retry"] = (time.perf_counter() - tr) * 1e3
         dropped = 0
         if cfg.dedupe:
             lines, dup = suppress_duplicates(lines)
@@ -429,7 +442,8 @@ def page_to_regions(result: PageOCRResult, page_index: int, *, model_ids: tuple[
         conf = Confidence(value=min(1.0, max(0.0, ln.rec_score)), kind="model_raw",
                           producer=model_ids[1])
         scripts = detect_scripts(ln.text)
-        status = ElementStatus.UNCERTAIN if "low_confidence" in ln.flags else ElementStatus.OK
+        status = (ElementStatus.UNCERTAIN if ("low_confidence" in ln.flags
+                                              or "uncertain" in ln.flags) else ElementStatus.OK)
         span = TextSpan(id=f"p{page_index}-l{i}-s0",
                         text=TextContent(raw=ln.text_raw, normalized=ln.text),
                         bbox=bbox, confidence=conf, origin=TextOrigin.OCR, provenance=prov)
@@ -449,6 +463,7 @@ def build_document(results: list[PageOCRResult], *, sha256: str, media_type: str
     import uuid
 
     from document_intelligence.schemas.udr import (
+        Correction,
         Document,
         Page,
         ProcessingTrace,
@@ -459,6 +474,7 @@ def build_document(results: list[PageOCRResult], *, sha256: str, media_type: str
 
     cfg = engine.config
     steps, pages = [], []
+    corrections: list[Any] = []
     for i, (res, (wpt, hpt)) in enumerate(zip(results, page_sizes_pt, strict=True)):
         step_id = f"ocr-p{i}"
         pages.append(Page(
@@ -472,6 +488,12 @@ def build_document(results: list[PageOCRResult], *, sha256: str, media_type: str
                               "image_px": [res.width, res.height]}},
             regions=page_to_regions(res, i, model_ids=(cfg.det_model_id, cfg.rec_model_id),
                                     step_id=step_id)))
+        for li, ln in enumerate(res.lines):  # EXP-011 retry changes keep the original
+            for c in ln.corrections:
+                corrections.append(Correction(
+                    target_id=f"p{i}-l{li}-s0", field=str(c["field"]), original=c["original"],
+                    corrected=c["new"], reason=str(c["reason"]), step_id=step_id,
+                    evidence_ids=[f"p{i}-l{li}"]))
         steps.append(TraceStep(step_id=step_id, component="pipeline.dococr", action="ocr",
                                duration_ms=res.timings_ms.get("total"),
                                model_id=f"{cfg.det_model_id}+{cfg.rec_model_id}",
@@ -480,7 +502,7 @@ def build_document(results: list[PageOCRResult], *, sha256: str, media_type: str
     return Document(
         id=sha256[:16], source=SourceInfo(sha256=sha256, media_type=media_type,
                                           size_bytes=size_bytes, page_count=len(pages)),
-        pages=pages,
+        pages=pages, corrections=corrections,
         trace=ProcessingTrace(run_id=uuid.uuid4().hex[:12], engine_version=__version__,
                               steps=steps))
 

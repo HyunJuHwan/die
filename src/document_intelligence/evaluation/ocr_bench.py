@@ -123,7 +123,9 @@ class DocOCRSystem:
                 # text: evaluation-normalised final text (unchanged since v0.1); text_raw /
                 # text_greedy: raw final and raw unbiased greedy, never normalised (approval §5)
                 lines=[PredLineBox(ln.quad.tolist(), ln.text, ln.rec_score,
-                                   text_greedy=ln.text_greedy, text_raw=ln.text_raw)
+                                   text_greedy=ln.text_greedy, text_raw=ln.text_raw,
+                                   flags=[f for f in ln.flags
+                                          if f.startswith(("retry", "uncertain"))] or None)
                        for ln in res.lines],
                 latency_ms=lat, stages_ms={k: statistics.median(v) for k, v in stages.items()})
             if on_page is not None:
@@ -740,7 +742,7 @@ def _lines_from_pred(pred: list[dict[str, Any]]) -> list[PredLineBox]:
     text fields when they were stored (approval §5; Item #16 re-check: a cache hit used to drop
     ``text_greedy`` / ``text_raw``)."""
     return [PredLineBox(p["quad"], p["text"], p["score"], text_greedy=p.get("text_greedy"),
-                        text_raw=p.get("text_raw")) for p in pred]
+                        text_raw=p.get("text_raw"), flags=p.get("flags")) for p in pred]
 
 
 def _run_system(sname: str, data: dict[str, list[OCRSample]], done: set[tuple[str, str, str]],
@@ -818,7 +820,8 @@ def _run_system(sname: str, data: dict[str, list[OCRSample]], done: set[tuple[st
                    "pred": [{"quad": ln.quad, "text": ln.text, "score": ln.score,
                              **({"text_greedy": ln.text_greedy}
                                 if ln.text_greedy is not None else {}),
-                             **({"text_raw": ln.text_raw} if ln.text_raw is not None else {})}
+                             **({"text_raw": ln.text_raw} if ln.text_raw is not None else {}),
+                             **({"flags": ln.flags} if ln.flags else {})}
                             for ln in run.lines]}
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
             fh.flush()

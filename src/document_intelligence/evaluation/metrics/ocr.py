@@ -47,6 +47,7 @@ class PredLineBox:
     score: float = 1.0
     text_greedy: str | None = None  # unbiased greedy text, raw (not normalised; approval §5)
     text_raw: str | None = None  # final decoder output before normalisation (approval §5)
+    flags: list[str] | None = None  # EXP-011 retry / uncertain flags (None when there are none)
 
 
 def _envelope(q: Sequence[Sequence[float]]) -> list[list[float]]:

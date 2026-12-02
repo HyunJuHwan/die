@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from document_intelligence.ocr.geometry import intersection_over_smaller, polygon_iou
 
@@ -33,6 +33,9 @@ class OCRLine:
     language_model: str = ""  # recogniser model id
     flags: list[str] = field(default_factory=list)  # e.g. "dropped_duplicate", "low_conf"
     text_greedy: str = ""  # unbiased greedy decoding (raw recogniser output, EXP-004)
+    # EXP-011: every change after recognition keeps the original ({field, original, new,
+    # reason, calibrated_before, calibrated_after}); CLAUDE.md rule 3
+    corrections: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def bbox(self) -> tuple[float, float, float, float]:
