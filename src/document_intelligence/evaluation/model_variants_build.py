@@ -131,7 +131,8 @@ def _compare(orig: Path, derived: Path, inputs: list[Any], device: Device, kind:
 
 
 def build_all(log: Any = print, max_pages: int | None = None,
-              static: tuple[str, ...] = ("int8_qdq_minmax", "int8_qdq_pct")) -> dict[str, Any]:
+              static: tuple[str, ...] = ("int8_qdq_minmax", "int8_qdq_pct"),
+              kinds: tuple[str, ...] = ("det", "rec")) -> dict[str, Any]:
     from document_intelligence.adapters.ocr.model_variants import (
         build_int8_static,
         load_variant,
@@ -151,6 +152,8 @@ def build_all(log: Any = print, max_pages: int | None = None,
                 "\n".join(sorted(s.id for s in samples)).encode()).hexdigest()}
     out: dict[str, Any] = {"calibration": note, "models": {}}
     for kind, src in models.items():
+        if kind not in kinds:
+            continue
         res: dict[str, Any] = {}
         inputs = det_in if kind == "det" else rec_in
         check = inputs[:: max(1, len(inputs) // 8)][:8]
@@ -178,9 +181,10 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - build entr
     ap.add_argument("--max-pages", type=int)
     ap.add_argument("--static", default="int8_qdq_minmax,int8_qdq_pct",
                     help="static INT8 variants to (re)build")
+    ap.add_argument("--models", default="det,rec")
     a = ap.parse_args(argv)
     res = build_all(log=lambda m: print(m, file=sys.stderr), max_pages=a.max_pages,
-                    static=tuple(a.static.split(",")))
+                    static=tuple(a.static.split(",")), kinds=tuple(a.models.split(",")))
     text = json.dumps(res, indent=1, default=str)
     if a.out:
         Path(a.out).write_text(text, encoding="utf-8")
