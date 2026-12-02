@@ -168,3 +168,33 @@ def test_beta_selection_cohorts_follow_registration() -> None:
     ko = cohort(rows, "ko")
     assert [r["gt"] for r in lat] == ["Total 12", "Invoice no. 7"]
     assert [r["gt"] for r in ko] == ["합계 금액", "ABC 주식회사"]
+
+
+# -- owner decision 2026-12-02: V2' = beta_ko +2.0, beta_lat 0 ------------------------------
+
+
+def test_v2_prime_latin_lines_equal_greedy_and_hangul_lines_equal_v2() -> None:
+    from document_intelligence.ocr.ctc import DecodePolicy, decode_lines, greedy_decode
+
+    rng = np.random.default_rng(20261202)
+    logits = rng.normal(size=(40, 25, 12)).astype(np.float32) * 3
+    p = (np.exp(logits) / np.exp(logits).sum(axis=2, keepdims=True)).astype(np.float32)
+    hangul_lines = set(range(0, 40, 3))
+    is_h = {n: n in hangul_lines for n in range(40)}
+    greedy = greedy_decode(p)
+    key = {tuple(g.indices): n for n, g in enumerate(greedy)}
+
+    def is_hangul(idx: list[int]) -> bool:
+        return is_h[key[tuple(idx)]]
+
+    v2 = decode_lines(p, DecodePolicy(space_bias_ko=2.0, space_bias_lat=-0.25), space=11,
+                      is_hangul=is_hangul)
+    v2p = decode_lines(p, DecodePolicy(space_bias_ko=2.0, space_bias_lat=0.0), space=11,
+                       is_hangul=is_hangul)
+    assert len(key) == 40  # distinct greedy paths -> the script lookup is unambiguous
+    for n in range(40):
+        if n in hangul_lines:
+            assert _same(v2p.final[n], v2.final[n])
+        else:
+            assert v2p.final[n] is greedy[n] or _same(v2p.final[n], greedy[n])
+    assert v2p.biased_lines == len(hangul_lines)
