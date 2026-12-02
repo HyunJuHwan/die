@@ -107,7 +107,7 @@ def _legacy_kdoc_source_urls() -> list[str]:
 def group_of(s: OCRSample, *, _kdoc_urls: list[str] | None = None) -> str:
     if "group" in s.meta:
         return str(s.meta["group"])
-    if s.dataset == "smoke":
+    if s.dataset in ("smoke", "smoke_calib"):
         return doc_group_key("smoke", s.id.split("#")[0])
     if s.dataset == "kdoc_ko":
         urls = _kdoc_urls if _kdoc_urls is not None else _legacy_kdoc_source_urls()

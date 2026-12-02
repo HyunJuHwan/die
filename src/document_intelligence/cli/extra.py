@@ -43,6 +43,12 @@ def _cmd_parse(args: argparse.Namespace) -> int:
 def _cmd_dataset_build_smoke(args: argparse.Namespace) -> int:
     from document_intelligence.evaluation.datasets import DATA_DIR, build_smoke, save_manifest
 
+    if args.calib:  # EXP-010 calibration-fit set: new seeds, separate dataset
+        m = build_smoke(DATA_DIR / "smoke_calib", Path(args.fonts), seeds=[2, 3, 4, 5],
+                        name="smoke_calib", split="calibration")
+        print(f"{len(m.entries)} documents -> {DATA_DIR / 'smoke_calib'}; manifest "
+              f"{save_manifest(m)}")
+        return 0
     m = build_smoke(DATA_DIR / "smoke", Path(args.fonts), seeds_per_kind=args.seeds)
     print(f"{len(m.entries)} documents -> {DATA_DIR / 'smoke'}; manifest {save_manifest(m)}")
     return 0
@@ -113,6 +119,8 @@ def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     b = dsub.add_parser("build-smoke", help="generate the SYNTHETIC smoke dataset")
     b.add_argument("--fonts", default="data/assets/fonts")
     b.add_argument("--seeds", type=int, default=2)
+    b.add_argument("--calib", action="store_true",
+                   help="EXP-010: build smoke_calib from seeds 2-5 (calibration fit set)")
     b.set_defaults(func=_cmd_dataset_build_smoke)
     v = dsub.add_parser("verify", help="verify dataset files against manifest hashes")
     v.add_argument("name")

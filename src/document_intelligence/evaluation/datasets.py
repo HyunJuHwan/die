@@ -32,7 +32,7 @@ class ManifestEntry(_M):
     gt_sha256: str | None = None
     kind: str | None = None
     languages: list[str] = Field(default_factory=list)
-    split: Literal["tuning", "eval"]
+    split: Literal["tuning", "eval", "calibration"]
     attribution: str | None = None  # per-file attribution (e.g. KOGL type 1)
 
 
@@ -96,8 +96,12 @@ def load_gt(m: DatasetManifest, entry: ManifestEntry, data_dir: Path) -> GTDocum
 
 
 def build_smoke(out_dir: Path, font_dir: Path, seeds_per_kind: int = 2,
-                kinds: list[str] | None = None) -> DatasetManifest:
-    """Generate the synthetic smoke set. Seed 0 of each kind -> 'tuning', others -> 'eval'."""
+                kinds: list[str] | None = None, seeds: list[int] | None = None,
+                name: str = "smoke", split: str | None = None) -> DatasetManifest:
+    """Generate the synthetic smoke set. Seed 0 of each kind -> 'tuning', others -> 'eval'.
+
+    ``seeds`` / ``name`` / ``split`` generate an additional set from other seeds (EXP-010
+    ``smoke_calib``: seeds 2-5, split 'calibration'); seeds 0 and 1 belong to ``smoke``."""
     from document_intelligence.evaluation.synth.generator import (
         GENERATOR,
         KINDS,
@@ -109,9 +113,9 @@ def build_smoke(out_dir: Path, font_dir: Path, seeds_per_kind: int = 2,
     out_dir.mkdir(parents=True, exist_ok=True)
     entries = []
     for kind in kinds or list(KINDS):
-        for seed in range(seeds_per_kind):
-            split = "tuning" if seed == 0 else "eval"
-            pdf, gt = generate(kind, seed, split)
+        for seed in (seeds if seeds is not None else range(seeds_per_kind)):
+            sp = split or ("tuning" if seed == 0 else "eval")
+            pdf, gt = generate(kind, seed, sp)
             pdf_p = out_dir / f"{gt.doc_id}.pdf"
             gt_p = out_dir / f"{gt.doc_id}.gt.json"
             pdf_p.write_bytes(pdf)
@@ -120,14 +124,15 @@ def build_smoke(out_dir: Path, font_dir: Path, seeds_per_kind: int = 2,
             entries.append(ManifestEntry(
                 doc_id=gt.doc_id, file=pdf_p.name, sha256=sha256_file(pdf_p),
                 gt_file=gt_p.name, gt_sha256=sha256_file(gt_p), kind=kind,
-                languages=gt.languages, split=split))  # type: ignore[arg-type,unused-ignore]
+                languages=gt.languages, split=sp))  # type: ignore[arg-type,unused-ignore]
     return DatasetManifest(
-        name="smoke", version="0.1.0", synthetic=True,
+        name=name, version="0.1.0", synthetic=True,
         description="SYNTHETIC functional smoke set (generated). Not representative of real "
                     "documents; never report results on it as real-document performance.",
         license="internal (generated); fonts: NanumGothic, SIL OFL 1.1",
         license_status="internal", usage=["internal_eval", "tuning"],
         attribution="NanumGothic font (c) NAVER Corporation, SIL Open Font License 1.1",
-        notes=f"generator={GENERATOR}; seeds_per_kind={seeds_per_kind}",
+        notes=(f"generator={GENERATOR}; seeds={sorted(seeds)}" if seeds is not None
+               else f"generator={GENERATOR}; seeds_per_kind={seeds_per_kind}"),
         entries=entries,
     )

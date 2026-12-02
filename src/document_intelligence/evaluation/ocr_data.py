@@ -102,11 +102,11 @@ def _rect_quad(x0: float, y0: float, x1: float, y1: float) -> list[list[float]]:
 # ----------------------------------------------------------------------------- smoke
 
 
-def build_smoke(dpi: float = 200.0, root: Path = OCR_EVAL_DIR) -> Path:
+def build_smoke(dpi: float = 200.0, root: Path = OCR_EVAL_DIR, name: str = "smoke") -> Path:
     from document_intelligence.evaluation.groundtruth import GTDocument
 
-    src = DATA_DIR / "smoke"
-    out_dir = root / "smoke"
+    src = DATA_DIR / name
+    out_dir = root / name
     out_dir.mkdir(parents=True, exist_ok=True)
     samples = []
     for gt_path in sorted(src.glob("*.gt.json")):
@@ -125,14 +125,14 @@ def build_smoke(dpi: float = 200.0, root: Path = OCR_EVAL_DIR) -> Path:
                     lines.append({"quad": quad, "text": ln.text,
                                   "axis_aligned": bb.polygon is None, "ignore": False})
             sid = f"{gt.doc_id}#p{pi}"
-            name = f"{gt.doc_id}-p{pi}.png"
-            img.save(out_dir / name)
+            img_name = f"{gt.doc_id}-p{pi}.png"
+            img.save(out_dir / img_name)
             samples.append(OCRSample(
-                id=sid, dataset="smoke", image=name, width=w, height=h, dpi=dpi,
+                id=sid, dataset=name, image=img_name, width=w, height=h, dpi=dpi,
                 language=_lang_group(gt.languages), kind=gt.kind, synthetic=True,
                 gt_lines=lines, gt_text=gp.reading_order_text(), source_sha256=sha,
                 meta={"split": gt.split, "generator": gt.generator}))
-    return _write("smoke", samples, root)
+    return _write(name, samples, root)
 
 
 # ------------------------------------------------------------------------- doclaynet
@@ -319,7 +319,14 @@ def _build_doclaynet_v02(dpi: float = 200.0, root: Path = OCR_EVAL_DIR) -> Path:
                            with_group=True)
 
 
-BUILDERS = {"smoke": build_smoke, "doclaynet_en": build_doclaynet, "kdoc_ko": build_kdoc,
+def _build_smoke_calib(dpi: float = 200.0, root: Path = OCR_EVAL_DIR) -> Path:
+    """EXP-010 calibration-fit pages: synthetic seeds 2-5 (``docintel dataset build-smoke
+    --calib``); never part of the v0.2 split roles, never KDoc."""
+    return build_smoke(dpi, root, name="smoke_calib")
+
+
+BUILDERS = {"smoke": build_smoke, "smoke_calib": _build_smoke_calib,
+            "doclaynet_en": build_doclaynet, "kdoc_ko": build_kdoc,
             "kdoc_ko_v02": _build_kdoc_v02, "doclaynet_en_v02": _build_doclaynet_v02}
 
 

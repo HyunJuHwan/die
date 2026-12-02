@@ -68,7 +68,7 @@ class GTDocument(_M):
     synthetic: bool
     generator: str | None = None
     seed: int | None = None
-    split: Literal["tuning", "eval"]
+    split: Literal["tuning", "eval", "calibration"]  # calibration: EXP-010 smoke_calib
     pages: list[GTPage]
     fields: dict[str, str] = Field(default_factory=dict)
     source_inconsistent: bool = False  # the document itself contains a deliberate error
