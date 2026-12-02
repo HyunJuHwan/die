@@ -11,8 +11,9 @@
 # - 실험 시스템은 `dococr-<cpu|cuda>@EXP-0xx/<config>`로 실행한다(configs/<config>.json).
 # - 검증: `.venv-ml\Scripts\docintel exp validate`
 version: 1
-updated: "2026-12-01"
+updated: "2026-12-02"
 change_log:
+  - "2026-12-02 Stage B 결과 기록: EXP-003 rejected, EXP-009 rejected(영역 단위 재검출 deferred), EXP-002 rejected, EXP-004 in_progress(V2 space_final은 사전 등록 Adopted 규칙 충족 — 독립 리뷰(D8) 전에는 기본값을 바꾸지 않는다, V1·V3 optional 제안). 사전 등록 기준·데이터 정책은 바꾸지 않았다"
   - "2026-12-01 Stage B 착수 전(결과를 보기 전) preregistration_v2 추가: EXP-003·004·009·002의 측정 위치·후보 선택 규칙·확인 세트·상태 판정 규칙을 구체화. EXP-004·010에 주인 결정(docs/plans/DocOCR v0.2 주인 결정 2026-12-01.md: KDoc 보정 학습 금지, 공백 보정값은 DocLayNet·smoke Tuning에서만, KDoc은 고정값 평가만, 한국어 실문서 개선이 확인되지 않으면 기본값 불가) 반영. v1 필드는 이력으로 그대로 둔다. 이 시점까지 Stage B 측정 결과는 하나도 없다(Stage A legacy 분석 결과만 봤다)"
   - "2026-12-01 Stage A 오류 분석(docs/research/OCR_ERROR_ANALYSIS.md §8) 반영: D13 순서 유지, EXP-002에 누락 사례 사람 검토 단계, EXP-010에 H10-3 추가, regression threshold 확정"
 common:
@@ -39,7 +40,7 @@ experiments:
     stage: B
     priority: 1
     kind: [parity, accuracy]
-    status: planned
+    status: rejected
     hypothesis: >-
       H3-1 공식 대비 줄 텍스트 불일치의 주원인은 crop 경계(좌표 정수화)다. 배치 구성(패딩 폭)
       효과와 분리해 측정한다(COMPETITIVE_RESEARCH §9.6). H3-2 경계 여백 정책(고정·상대·비대칭)으로
@@ -50,12 +51,12 @@ experiments:
     primary_metric: "GT-crop jitter 불안정률(줄 단위, 문서 그룹 bootstrap; jitter 변형은 독립 표본이 아님)"
     secondary_metrics: [receval CER, Jamo CER, ws F1, E2E aligned CER, KDoc presence strict/no-ws, 공식 대비 줄 일치율, crop ms]
     acceptance: "parity 진단(A·B·F)은 채택 대상 아님. 정책(C·D·G): 불안정률 -30% 이상 + validation 주 정확도 지표 비열등(CI 하한 > -regression threshold)"
-    configuration: pending
-    metrics: pending
-    result: pending
-    failure_analysis: pending
-    adoption_decision: pending
-    reproduction_command: "docintel ocr receval --profile dev --jitter 2 (A-4) / docintel ocr bench --profile dev --systems dococr-cuda@EXP-003/<config>"
+    configuration: "experiments/EXP-003-crop-boundary-parity/configs/*.json (21 policies: rounding round/floor/ceil/outward/official, pad 1/2/4/8 px, rel 0.05-0.20 (after fix 7481c72), vpad2/hpad2/vrel10/hrel10, warp linear, rec area/cubic, linear+area); code ocr/crop_policy.py (00dea04, 7481c72)"
+    metrics: "dev GT-crop (623 lines, 14 groups, jitter 1 px / 10 variants, batch 1): instability default 0.196, GT-crop CER 8.46 %; dev E2E CUDA: KDoc tuning strict 0.3563, DocLayNet tuning CER 0.2786, smoke CER 0.1391. Parity A (9 legacy pages, 461 official boxes): official vs ours 44 lines (9.5 %) differ; box coordinates 33, int32+minAreaRect refit 11, crop implementation residual 3 (pixel-equal 257/458), batch 6 vs 1: 9 (2 %). Golden verify (same machine, 2026-12-02): every stage max abs 0, crops 461/461 and texts 461/461 equal"
+    result: "H3-1 supported (coordinate integerisation dominates the official mismatch). H3-2 not supported: best policy pad 2 px -25 % [-11.0, +3.9]pt, pad 1 px -22 % [-9.2, +2.9]pt; no policy reaches the pre-registered -30 %; integer rounding +16..29 % worse (CI excludes 0); large pads raise CER. H3-3 not supported (rec area +25 %, linear+area +27 % worse). dev E2E: pad1 KDoc +1.5pt [-1.2, +4.5], pad2 -1.5pt [-4.9, +0.5]. Validation not opened (no candidate). docs/research/OCR_CROP_SENSITIVITY.md (R-012)"
+    failure_analysis: "Padding effect depends on the GT box convention: DocLayNet tight auto rects -31 % (2 dev documents, no CI), smoke exact quads +10 %. Detected boxes are already unclipped (1.5). Relative-padding bug (text height = vertical edge length -> tall boxes padded by line length; smoke E2E CER 13.9 -> 25 %) found during measurement, fixed with a reproduction test in 7481c72, affected policies re-measured; pre-fix numbers kept in raw. jitter only +-1 px (cost)."
+    adoption_decision: "Rejected (pre-registered candidate_rule not met: no policy >= -30 %). Parity diagnostics and golden artifacts are deliverables, not adoption items. Reference parity: rounding='official' kept as a config value only (text 458/461 = 99.3 %, no accuracy benefit). Per-line crop candidates -> EXP-011. Default unchanged."
+    reproduction_command: "docintel ocr crop-parity --pages 3 --tag v02-exp003a [--verify]; docintel ocr receval --profile dev --jitter 1 --batch 1 --config EXP-003/<cfg> + compare_receval(base, run, 'unstable'); docintel ocr bench --profile dev --systems dococr-cuda,dococr-cuda@EXP-003/<cfg> (run ocr-20261201T100444Z-f00bd7, resumed after interruption)"
     heldout_openings: []
     preregistration_v2:
       registered: "2026-12-01, before any Stage B measurement"
@@ -111,13 +112,15 @@ experiments:
     primary_metric: "KDoc strict presence pass rate (validation)"
     secondary_metrics: [ws precision/recall/F1, CER, Jamo CER, numeric exact match, presence_numeric, decode ms/line, page latency]
     acceptance: "주 지표 paired CI 하한 > 0, DocLayNet aligned CER 비열등, CUDA 경로 디코딩 추가 비용 ≤ 0.1 s/page, 숫자·혼합 언어 오수정 보고"
-    configuration: pending
-    metrics: pending
-    result: pending
-    failure_analysis: pending
-    adoption_decision: pending
-    reproduction_command: "docintel ocr bench --profile dev --systems dococr-cuda@EXP-004/<config>"
-    heldout_openings: []
+    configuration: "experiments/EXP-004-ctc-decoding-whitespace/configs: beam4, beam8, sel_tau5/7/9, sel_m1/m2, sb_m10..sb_p20 (beta grid); validation candidates V1 sel_tau9 (selective beam, tau 0.9, width 8), V2 space_final (greedy, space_bias_ko +2.0, space_bias_lat -0.25), V3 sel_tau9_space (V1+V2); code ocr/ctc.py DecodePolicy (00dea04), fast biased greedy path (7a60f6d, outputs identical on all dev and validation pages)"
+    metrics: "validation (KDoc 43 groups, strict presence, default 0.393): V1 +5.9pt [+2.5, +10.0] MDE 5.3; V2 +12.5pt [+7.3, +18.1] MDE 7.8 (0.393 -> 0.518); V3 +12.8pt [+7.8, +18.3]; V3-V2 +0.3pt [-1.1, +1.8]. numeric presence V2 +15.1pt [+7.4, +23.6]. no-ws presence V2 +0.3pt [0, +1.1] (gain is whitespace). legacy_full (non-blind): KDoc strict V2 +12.8pt [+7.3, +18.3] (44 groups), DocLayNet aligned CER V2 -0.00pt [-0.02, +0.01] (11 groups), smoke CER V2 -3.5pt [-6.9, -1.0]. DocLayNet validation 2 groups -> insufficient. GT-crop legacy: V2 fixed 12 / false corrections 2 (FCR 0.10 %), V1 12/3, V3 17/4. Cost CUDA validation (fast path run ocr-20261202T000213Z-9cdf2a): decode mean 29.6 -> 60.9 ms/page (V2, +31 ms), 860 ms (V3); page P50 821 -> 879 ms (V2, +7.1 %, repeat 1; dev +3.4 %), 1780 ms (V3); V1 decode 665 ms/page (first run)."
+    result: "H4-1 partly supported: selective beam tau 0.9 keeps 100 % of the full-beam dev gain at ~65 % of its decode cost, not <= 25 %. H4-2 supported: space bias (values chosen on smoke/DocLayNet GT-crop only; KDoc never used to choose) raises KDoc validation strict presence +12.5pt. By language: Korean synthetic (smoke ko) improved, Korean real (KDoc) improved, mixed (smoke mixed) improved, English real (DocLayNet legacy) no change (inconclusive, CI within +-0.02pt), English synthetic insufficient groups. H4-3 (beam vectorisation) not attempted beyond the biased-greedy fast path."
+    failure_analysis: "beta_ko = +2.0 is at the edge of the pre-registered grid (ws F1 still rising); the grid was not extended after seeing results. English validation has 2 groups (DocLayNet v0.2) -> English part Inconclusive; English non-inferiority rests on legacy DocLayNet (non-blind, 11 groups). The space bias only moves the space class; no-ws presence is flat, i.e. it fixes spacing, not characters. Near-tie selective trigger (sel_m*) is slower than full beam because it sorts all classes per frame (implementation inefficiency, not tuned). First space-bias implementation copied the full float64 matrix (+369 ms/page); replaced by an output-identical fast path. Page P50 +7.1 % in one repeat-1 run sits at the CUDA latency regression line (+7 %) although the decode stage adds only +31 ms (3.8 %); dev run +3.4 %."
+    adoption_decision: "PROPOSED, pending independent review (D8) before any default change: V2 space_final meets the pre-registered Adopted rule (KDoc validation CI lower +7.3pt > 0, legacy DocLayNet CER CI upper +0.01pt <= +0.3pt, extra decode +31 ms <= 0.1 s/page) -> Adopted candidate; English component Inconclusive (data). V1 sel_tau9 -> Optional (accuracy improved, decode +0.64 s/page > 0.1 s). V3 sel_tau9_space -> Optional (V3-V2 on validation inconclusive, decode +0.83 s/page). Default NOT changed in this stage."
+    reproduction_command: "docintel ocr receval --profile <dev|legacy_full> --config EXP-004/<cfg> (beta selection: raw exp004_beta_selection.json); docintel ocr bench --profile validation --purpose '<...>' --systems dococr-cuda,dococr-cuda@EXP-004/sel_tau9,dococr-cuda@EXP-004/space_final,dococr-cuda@EXP-004/sel_tau9_space; same systems on --profile legacy_full; docintel ocr compare <run>:dococr-cuda <run>:<system> --dataset kdoc_ko_v02 --metric presence_strict"
+    heldout_openings:
+      - "2026-12-01T09:41:18Z run 20261201T094117Z-7aede8 validation: EXP-004 adoption decision V1/V2/V3 (heldout_access.jsonl)"
+      - "2026-12-02T00:02:15Z run 20261202T000213Z-9cdf2a validation: cost re-measurement after the output-identical fast path (predictions identical, no decision change)"
     preregistration_v2:
       registered: "2026-12-01, before any Stage B measurement; includes the owner decision of 2026-12-01"
       owner_decision: "docs/plans/DocOCR v0.2 주인 결정 2026-12-01.md"
@@ -157,7 +160,7 @@ experiments:
     stage: B
     priority: 3
     kind: [accuracy, runtime]
-    status: planned
+    status: rejected
     hypothesis: >-
       H9-1 저해상도 1차 검출 + 작은 글자 영역 재검출로 원본(min:64) 정확도를 유지하며 CPU det
       시간을 50% 줄인다. v0.1 Legacy에서 max960은 KDoc strict -4.4pt(paired CI [-7.6, -0.7])로
@@ -167,12 +170,12 @@ experiments:
     primary_metric: "CPU page latency P50 (runtime) + KDoc strict presence 비열등 (accuracy)"
     secondary_metrics: [det P/R/H, E2E, det_infer ms, re-detect ratio, Pareto frontier]
     acceptance: "CPU 지연 -30% 이상 + validation 정확도 비열등, 또는 정확도 CI 하한 > 0 + 지연 비악화"
-    configuration: pending
-    metrics: pending
-    result: pending
-    failure_analysis: pending
-    adoption_decision: pending
-    reproduction_command: pending
+    configuration: "experiments/EXP-009-adaptive-resolution/configs: max960, max1280, max1600, tp_h20, tp_h28 (two-pass page-level: first pass max960, re-detect at min:64 when median box height < h_small px or too few boxes); code pipeline/dococr.py det_two_pass (00dea04)"
+    metrics: "dev CPU (default threads, repeat 1, run ocr-20261202T000627Z-2dc0a6): page P50 default 2259 ms; max960 1634 (-28 %), max1280 1867 (-17 %), max1600 2087 (-8 %), tp_h20 1653 (-27 %), tp_h28 1636 (-28 %). Accuracy vs default: KDoc tuning strict max960 +2.3pt [-2.4, +8.1], max1280 +2.7pt [-1.8, +7.8] (inconclusive); smoke CER max960 +20.7pt [+0.4, +53.5] worse, max1280 +9.6pt [+0.1, +22.9] worse; DocLayNet tuning CER max960 +5.8pt, max1280 +3.8pt (2 groups, no CI). Two-pass re-detect rate 0 % (h20) / 4 % (h28)."
+    result: "H9-1 not supported: no candidate reaches CPU P50 <= -30 % (best -28 %), and the fast settings lose accuracy on smoke (CI excludes 0) and DocLayNet (point estimate). The page-level two-pass rule almost never fires on dev and behaves like max960. Validation not opened (no candidate)."
+    failure_analysis: "Small-text misses are local (footnotes, table cells), so a page-level median does not see them; region-level re-detection was pre-registered as conditional and is not implemented (-> Deferred). Latency is repeat 1 on CPU (Stage A CPU run-to-run variation ~7 %)."
+    adoption_decision: "Rejected (fixed max side and page-level two-pass; candidate_rule not met). Region-level re-detection: Deferred (future work). Default unchanged."
+    reproduction_command: "docintel ocr bench --profile dev --systems dococr-cpu,dococr-cpu@EXP-009/max960,dococr-cpu@EXP-009/max1280,dococr-cpu@EXP-009/max1600,dococr-cpu@EXP-009/tp_h20,dococr-cpu@EXP-009/tp_h28 --repeat 1"
     heldout_openings: []
     preregistration_v2:
       registered: "2026-12-01, before any Stage B measurement"
@@ -195,20 +198,21 @@ experiments:
     stage: B
     priority: 4
     kind: [accuracy]
-    status: planned
+    status: rejected
     hypothesis: "H2-1 DB thresh / box_thresh / unclip 소규모 격자 탐색이 E2E를 올릴 수 있다(det H@0.5는 GT 단위 차이에 지배되어 주 지표가 아님). 첫 단계(Stage A 오류 분석 추가): KDoc missing 7건과 DocLayNet 검출 누락 289건의 사람 표본 검토로 모델 누락과 자동 GT 관례를 가른다"
     references: [TEXT_DETECTION.md, "Liao et al. AAAI 2020 (DBNet)"]
     data: {explore: "dev only", decide: "validation, 최종 1개 설정만"}
     primary_metric: "KDoc strict presence (validation)"
     secondary_metrics: [E2E H, aligned CER, det P/R/H @0.3/0.5, det_postprocess ms]
     acceptance: "주 지표 paired CI 하한 > 0일 때만. 아니면 효과 없음/결론 불가로 기록"
-    configuration: pending
-    metrics: pending
-    result: pending
-    failure_analysis: pending
-    adoption_decision: pending
-    reproduction_command: pending
-    heldout_openings: []
+    configuration: "experiments/EXP-002-detection-optimization/configs: 27 grid points t{2,3,4}_b{5,6,7}_u{13,15,18} (DB thresh x box_thresh x unclip_ratio); validation candidate t2_b6_u18; step-1 review tool evaluation/det_review.py (7481c72)"
+    metrics: "step 1 (AI-assisted, not human): DocLayNet legacy 361 missed GT lines: inside a longer prediction 30 %, partial overlap 24 %, dotted/symbol 23 %, split 12 %, no prediction 11 %. dev grid (run ocr-20261202T001738Z-c0e4ed): best KDoc tuning strict t2_b6_u18 0.3716 vs 0.3563 (+1.5pt [-2.5, +5.7]). validation (run ocr-20261202T003838Z-63b418): KDoc strict -0.3pt [-2.5, +2.2] MDE 3.4 (43 groups); DocLayNet validation CER -4.3pt (2 groups, no CI). legacy_full (run ocr-20261202T004050Z-fa198f, non-blind): KDoc strict -0.4pt [-3.6, +2.8]; DocLayNet aligned CER +1.05pt [+0.12, +2.25] (worse beyond the +0.3pt margin); DocLayNet det recall -1.2pt [-2.6, -0.4]; smoke det recall -9.9pt [-16.5, -3.7], precision -9.8pt [-16.8, -3.3]; smoke CER +5.6pt [-1.4, +15.5]."
+    result: "H2-1 not supported: the rule-selected grid point does not improve KDoc validation strict presence (CI includes 0) and is worse on legacy DocLayNet CER and on smoke detection. Most DocLayNet 'misses' are GT granularity / auto-GT artefacts rather than readable-text misses (AI-assisted triage)."
+    failure_analysis: "Lower thresh + larger unclip merges / enlarges boxes: helps a few KDoc lines on dev but splits and merges differently on synthetic and DocLayNet layouts. The dev gain (+1.5pt) was inside its own CI (selection of the best of 27 points at noise level). KDoc 7 missing tests (5 pages) remain unexplained without a human image review (owner)."
+    adoption_decision: "Rejected (KDoc validation CI includes 0; legacy DocLayNet CER worse than the +0.3pt margin). Default DB parameters unchanged. Owner image review of the 5 KDoc pages with missing tests is an open item."
+    reproduction_command: "docintel ocr bench --profile dev --systems dococr-cuda,dococr-cuda@EXP-002/<t*_b*_u*>; docintel ocr bench --profile validation --purpose '<...>' --systems dococr-cuda,dococr-cuda@EXP-002/t2_b6_u18; same on --profile legacy_full; det_review.review_missed(run_dir, 'dococr-cuda', 'doclaynet_en', 40, sheet_dir)"
+    heldout_openings:
+      - "2026-12-02T00:38:40Z run 20261202T003838Z-63b418 validation: EXP-002 single candidate t2_b6_u18 (heldout_access.jsonl)"
     preregistration_v2:
       registered: "2026-12-01, before any Stage B measurement"
       step1_review: >-
