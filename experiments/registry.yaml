@@ -13,6 +13,7 @@
 version: 1
 updated: "2026-12-02"
 change_log:
+  - "2026-12-02 EXP-008 v2(정적 QDQ에서 인식기 최종 Softmax를 양자화에서 제외) 등록 — v1은 출력이 확률 분포가 아니어서 인식기 로드 검사가 거부(측정 불가). 기준 불변"
   - "2026-12-02 EXP-007 결과 기록: optional(CPU 12스레드, 하드웨어 종속), A1–A3·C rejected(기본값 변경 없음)"
   - "2026-12-02 Stage C 착수 전(측정 결과를 보기 전) EXP-007·EXP-008·EXP-005(+006) preregistration_v2 등록: 기준은 v0.2-B 기본값. 지연 판정은 교차 순서 반복 run(Stage B에서 잰 run 간 변동 근거), 파생 모델은 원본 FP32 유지·해시·변환 설정 기록, INT8 calibration은 DocLayNet·smoke Tuning만"
   - "2026-12-02 EXP-004 adopted(V2'): 기본값 space_bias_ko 2.0, space_bias_lat 0 (ADR-0014). 영어 Inconclusive. 새 Baseline v0.2-B는 별도 기록(R-015)"
@@ -361,6 +362,11 @@ experiments:
         Optional = non-inferior and faster but below the criterion or only point-estimate
         non-inferior; Rejected = accuracy beyond a margin or no speed gain. A default change stops
         the stage for an independent review.
+      v2_static_float_output:
+        registered: "2026-12-02, after the v1 static QDQ build and BEFORE any end-to-end measurement of v2"
+        reason: "v1 static QDQ (MinMax / Percentile) also quantized the recogniser's final Softmax: its output is no longer a per-frame distribution, so the recogniser's load check (rows sum to 1, UnsupportedRecognizerError) refuses it and no end-to-end number exists for v1 (recorded as such). Frame-label agreement of v1 with FP32 on calibration-held inputs: rec 87 % (MinMax) / 93 % (Percentile)"
+        change: "int8_qdq_minmax_fo / int8_qdq_pct_fo: identical settings, but the node producing the recogniser output (final Softmax) is excluded from quantization (nodes_to_exclude) so the CTC output stays float; det unchanged (sigmoid map has no such check)"
+        criteria: "unchanged (same acceptance and status rule as v1)"
   - id: EXP-005
     dir: EXP-005-006-batching-bucketing
     title: Dynamic Batching + Aspect Ratio Bucketing (통합·축소)
