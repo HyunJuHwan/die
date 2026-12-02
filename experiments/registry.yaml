@@ -13,6 +13,7 @@
 version: 1
 updated: "2026-12-02"
 change_log:
+  - "2026-12-02 EXP-007 결과 기록: optional(CPU 12스레드, 하드웨어 종속), A1–A3·C rejected(기본값 변경 없음)"
   - "2026-12-02 Stage C 착수 전(측정 결과를 보기 전) EXP-007·EXP-008·EXP-005(+006) preregistration_v2 등록: 기준은 v0.2-B 기본값. 지연 판정은 교차 순서 반복 run(Stage B에서 잰 run 간 변동 근거), 파생 모델은 원본 FP32 유지·해시·변환 설정 기록, INT8 calibration은 DocLayNet·smoke Tuning만"
   - "2026-12-02 EXP-004 adopted(V2'): 기본값 space_bias_ko 2.0, space_bias_lat 0 (ADR-0014). 영어 Inconclusive. 새 Baseline v0.2-B는 별도 기록(R-015)"
   - "2026-12-02 D8 리뷰 1차 수정·재측정 결과를 EXP-004 review_round1에 기록. 채택 후보는 V2'(주인 결정), 기본값은 바꾸지 않음. V2 판정 기준·β 값 불변"
@@ -253,7 +254,7 @@ experiments:
     stage: C
     priority: 5
     kind: [runtime, memory]
-    status: in_progress
+    status: optional
     hypothesis: >-
       H7-1 CPU intra-op 8스레드 권장값(-15–47% 실측). H7-2 DocOCR CUDA VRAM 과다(공식의
       1.7–3.3배)의 원인 후보 = ORT arena 확장 전략·상한(미검증, 승인 §8: 검증 없이 확정 금지).
@@ -264,12 +265,12 @@ experiments:
     primary_metric: "P50 page latency / Peak VRAM (device-wide, WDDM 한계 기록)"
     secondary_metrics: [P95, throughput, Peak RSS, stage ms, H2D/D2H]
     acceptance: "Runtime: 출력 parity 또는 정확도 비열등 + 지연/처리량 개선. Memory: Peak 개선 + 지연 회귀 허용 범위"
-    configuration: pending
-    metrics: pending
-    result: pending
-    failure_analysis: pending
-    adoption_decision: pending
-    reproduction_command: pending
+    configuration: "experiments/EXP-007-onnx-runtime/configs: a1_ws0 (cudnn_conv_use_max_workspace 0), a2_arena_same (arena_extend_strategy kSameAsRequested), a3_heuristic (cudnn_conv_algo_search HEURISTIC), cpu_t8 / b_t12 (intra_op 8 / 12), c_reduced (rec_output reduced: derived ONNX inference.reduced.v1.92f0b7785e64.onnx, sha256 10f9291b...). Implementation cbbb9f6; baseline v0.2-B default (5e11287)"
+    metrics: "VRAM (ocr_vram, fresh process x3, MB above idle, device-wide): default det_warm 1180 / det_peak 2215 / rec_warm 2437 / rec_bs16 3277 / post 3274; A1 -4 % across phases; A2 det_warm 823 (-30 %), det_peak 1345 (-39 %), rec_warm 1634 (-33 %), rec_bs16 2996 (-9 %); A3 ~0; C rec_warm +12 %. CUDA legacy_full (fresh process per config, 3 rotated rounds, repeat 1): full-run peak VRAM delta default 4718-4857 MB; A1 -0.0..+0.5 %, A2 -2.1..+5.1 %, A3 -1.7..+3.4 %, C +9.5..+12.4 %; page P50 vs default A1 +0.1..+0.5 %, A2 -0.7..+0.8 %, A3 -2.3..+2.5 %, C -1.9..-2.7 % (paired -0.9..-2.4 %; KDoc decode 79 -> 10 ms/page, rec_infer +25 ms); default round-to-round P50 -3.4..-0.3 %. Page texts identical to default for every config and round (112/112). CPU dev (2 runs, reversed order) and legacy_full: 12 threads P50 -19.3 / -21.7 / -18.4 %, paired -23.4 / -19.8 / -15.4 %; 8 threads P50 -13.7 / -13.3 / -14.3 %, paired -14.8 / -14.1 / -15.0 %; C on CPU +2.2 / -0.1 / +6.8 %. Texts identical (51/51, 51/51, 112/112). ORT profiler: all derived nodes on CUDAExecutionProvider, no Memcpy; Cast(double) is the largest added kernel"
+    result: "VRAM: neither the cuDNN workspace (A1) nor the algorithm search (A3) explains the excess VRAM; the power-of-two arena (A2) inflates early-phase usage by 30-39 % but the full-run peak (~4.8 GB above the pre-load level on legacy_full) is unchanged, so the peak is set by the largest real allocations (hypothesis: full-resolution det inputs of large KDoc pages and rec batches; not verified). CPU threads: 12 (and 8) intra-op threads are 13-23 % faster on this 8P+12E CPU with identical output. Output reduction: decode cost falls by 87 % and the information for the Korean space bias is preserved exactly (texts and scores identical), but the device-side float64 row sum costs about as much as it saves: page P50 -2 % (below the 5 % criterion), VRAM +10-12 %, CPU slower"
+    failure_analysis: "A4 (combination of options that reduce the full-run peak) was not run: no single option reduced it. gpu_mem_limit not tried (bounds the BFC arena only). CPU thread results are specific to this hybrid CPU (8 P-cores + 12 E-cores; ORT default uses all physical cores). The reduced-output variant computes the row sum in float64 on the device to keep scores bit-identical; a float32 device sum would be cheaper but changes scores (would need a new pre-registered variant). Latency rounds are repeat 1 (fresh process each); VRAM is device-wide under WDDM with 23 GPU desktop processes running"
+    adoption_decision: "No default change. A1 / A2 / A3: Rejected (no full-run peak VRAM or latency effect beyond variation; A2 phase-level finding recorded). B CPU 12 threads: Optional (meets the CPU speed criterion in 3 runs with identical output, but hardware-specific: pre-registered as Optional; dococr-cpu@EXP-007/b_t12 or intra_op_threads=12 on this PC). C reduced output: Rejected as a default (below the latency criterion, +VRAM); kept as an opt-in greedy-only path (rec_output='reduced') with verified parity"
+    reproduction_command: "python -m document_intelligence.evaluation.ocr_vram --pages 6 --repeats 3 [--config EXP-007/<cfg>]; docintel ocr bench --profile legacy_full --systems dococr-cuda[@EXP-007/<cfg>] --repeat 1 (one process per config, rotated x3); docintel ocr bench --profile dev|legacy_full --systems dococr-cpu,dococr-cpu@EXP-007/cpu_t8,dococr-cpu@EXP-007/b_t12,dococr-cpu@EXP-007/c_reduced --repeat 1; analysis raw v02-stageC/exp007/analysis.txt"
     heldout_openings: []
     preregistration_v2:
       registered: "2026-12-02, before any Stage C measurement (baseline = v0.2-B default, ADR-0014)"
