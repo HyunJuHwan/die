@@ -220,6 +220,10 @@ experiments:
       grid: "thresh {0.2,0.3,0.4} x box_thresh {0.5,0.6,0.7} x unclip_ratio {1.3,1.5,1.8} on dev (CUDA)"
       candidate_rule: "best dev KDoc tuning strict presence; ties -> DocLayNet tuning aligned CER; exactly 1 candidate to validation"
       status_rule: "Adopted only if KDoc validation strict presence paired CI lower > 0 and legacy DocLayNet CER non-inferior; otherwise Rejected (no effect) or Inconclusive"
+      dev_selection_record:
+        recorded: "2026-12-02, after the dev grid, BEFORE the validation run"
+        step1_review: "AI-assisted (not human) triage of 361 DocLayNet legacy missed lines: inside a longer predicted line 30 %, partial overlap 24 %, dotted/symbol 23 %, split 12 %, no prediction 11 % (sample: mostly garbage text layer of chemical drawings / ASCII borders); no clear miss of readable text in a 40-line sample -> DocLayNet det metrics mostly reflect GT conventions. KDoc 7 'missing' tests (5 pages): neither half of the test text found -> real miss or severe misread candidates, need a human look (review sheet ids). exp002_review.txt"
+        candidate: "t2_b6_u18 (thresh 0.2, box_thresh 0.6, unclip 1.8): best dev KDoc tuning strict 0.3716 vs default 0.3563 (+1.5pt, CI [-2.5, +5.7]); DocLayNet tuning CER +1.2pt, smoke CER +2.7pt (worse). t3_b6_u15 (= default values) reproduces the default exactly."
   - id: EXP-007
     dir: EXP-007-onnx-runtime
     title: ONNX Runtime Optimization
