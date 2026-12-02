@@ -164,7 +164,7 @@
 
 | 묶음 | 파일 | 크기 | 백업 위치 | 검증 |
 |---|---|---|---|---|
-| Stage B 신규: 측정 run 12개, receval 44개, Golden Artifact 9페이지(npz, manifest), 분석 요약, 게이트 로그, 락 이력 | 344 | 200,372,861 bytes | `<저장소 밖 로컬 백업 경로>\raw\v02-stageB-20261202` | 체크포인트 커밋 직후 검증(§4 아래 기록) |
+| Stage B 신규: 측정 run 12개, receval 44개, Golden Artifact 9페이지(npz, manifest), 분석 요약, 게이트 로그, 락 이력 | 344 | 200,372,861 bytes | `<저장소 밖 로컬 백업 경로>\raw\v02-stageB-20261202` | 백업 344/344 ok(누락·변경 0). 원본도 344/344 그대로(나머지 185파일은 이전 묶음) |
 
 - 해시 목록: `evaluation/reports/raw_manifests/v02-stageB-raw-20261202.json`(커밋)
 - 만들 때 이전 묶음(v0.1, Stage A) 185파일을 다시 확인했다. 변경 0, 누락 0.
