@@ -1,0 +1,4 @@
+{
+ "_comment": "EXP-007 C: derived recogniser with reduced per-frame output (greedy-only fast path)",
+ "rec_output": "reduced"
+}

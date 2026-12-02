@@ -77,6 +77,12 @@ class DocOCRConfig:
     # EXP-009 two-pass detection: {"first_limit_type": "max", "first_limit": 960,
     # "h_small": 20, "min_boxes": 1}; None = single pass at det_limit_*
     det_two_pass: dict[str, Any] | None = None
+    # EXP-007: extra CUDA EP provider options (merged over {"use_tf32": ...}); None = ORT
+    # defaults (cudnn_conv_algo_search EXHAUSTIVE, max workspace, kNextPowerOfTwo arena)
+    cuda_ep_options: dict[str, Any] | None = None
+    # EXP-007 (C): "reduced" = derived recogniser returning per-frame summaries instead of the
+    # full softmax (greedy-only fast path; adapters/ocr/rec_reduced.py); "full" = original
+    rec_output: Literal["full", "reduced"] = "full"
     rec_score_thresh: float = 0.0  # lines below are kept but flagged, never silently dropped
     dedupe: bool = True
     intra_op_threads: int | None = None
@@ -110,7 +116,8 @@ class DocOCRConfig:
 # keeps the v0.1 hash (cache keys, resume), while the v0.2-B default (space_bias_ko 2.0) gets a
 # new hash and can never be served v0.1 predictions from the cache.
 V02_FIELDS: dict[str, Any] = {"sel_tau": 0.0, "sel_margin": 0.0, "space_bias_ko": 0.0,
-                              "space_bias_lat": 0.0, "crop_policy": None, "det_two_pass": None}
+                              "space_bias_lat": 0.0, "crop_policy": None, "det_two_pass": None,
+                              "cuda_ep_options": None, "rec_output": "full"}
 
 
 @dataclass
@@ -149,7 +156,8 @@ class DocOCREngine:
         self.config = cfg = config or DocOCRConfig()
         kw: dict[str, Any] = {"models_dir": cfg.models_dir or DEFAULT_MODELS_DIR,
                               "intra_op_threads": cfg.intra_op_threads,
-                              "cuda_options": {"use_tf32": int(cfg.cuda_tf32)},
+                              "cuda_options": {"use_tf32": int(cfg.cuda_tf32),
+                                               **(cfg.cuda_ep_options or {})},
                               "profile": cfg.deployment_profile,
                               "skip_artifact_verification": cfg.skip_artifact_verification}
         det_prof = f"{cfg.profile_prefix}_det" if cfg.profile_prefix else None
@@ -163,7 +171,7 @@ class DocOCREngine:
             cfg.rec_model_id, cfg.device, batch_size=cfg.rec_batch_size,
             decoder=cfg.decoder, beam_width=cfg.beam_width, sort_by_ratio=cfg.rec_sort_by_ratio,
             decode_policy=cfg.decode_policy(), rec_interp=self.crop_policy.rec_interp,
-            profile_prefix=rec_prof, **kw)
+            rec_output=cfg.rec_output, profile_prefix=rec_prof, **kw)
         self.load_ms: dict[str, float] = {}
         self.gate: dict[str, Any] = {}
         self._gated = False
@@ -242,6 +250,10 @@ class DocOCREngine:
             "rec_output": ("per-frame softmax probabilities (verified: rows sum to 1)"
                            if info and info.probs_are_normalized else None),
             "precision": "fp32" + ("+tf32" if cfg.device == "cuda" and cfg.cuda_tf32 else ""),
+            "rec_output_mode": cfg.rec_output,
+            "rec_derived_model": self.recognizer.reduced_record,
+            "cuda_provider_options": (self.recognizer.provider_options()
+                                      if cfg.device == "cuda" else None),
             "config": config,
             "config_sha256": hashlib.sha256(json.dumps(
                 {k: v for k, v in config.items()

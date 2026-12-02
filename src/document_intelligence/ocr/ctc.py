@@ -448,3 +448,97 @@ def decode_lines(probs: F32Array, policy: DecodePolicy, *, space: int | None,
         else:
             final.append(g)
     return DecodeResult(final=final, greedy=greedy, beam_lines=beams, biased_lines=biased)
+
+
+# --------------------------------------------------------------------------- reduced output
+# EXP-007 (C): the recogniser can return per-frame summaries instead of the T x C softmax
+# (derived ONNX, adapters/ocr/rec_reduced.py). Greedy-only path (approval §8): prefix beam,
+# selective beam, confidence calibration and debug / parity need the full distribution.
+
+
+@dataclass
+class ReducedFrames:
+    """Per-frame summaries of a batch ``N x T`` of CTC softmax outputs.
+
+    ``top_idx`` / ``top_val``: argmax class and its probability; ``alt_idx`` / ``alt_val``: best
+    class other than the space (blank allowed) and its probability; ``p_space``: probability of
+    the space; ``row_sum``: sum over all classes (float64 accumulation)."""
+
+    top_idx: object
+    top_val: object
+    alt_idx: object
+    alt_val: object
+    p_space: object
+    row_sum: object
+
+    @classmethod
+    def from_probs(cls, probs: F32Array, space: int) -> ReducedFrames:
+        """Reference reduction on the host (tests / parity): what the derived graph computes."""
+        import numpy as np
+
+        p = probs[None] if probs.ndim == 2 else probs
+        top = p.argmax(axis=2)
+        masked = p.copy()
+        masked[..., space] = -1.0
+        alt = masked.argmax(axis=2)
+        return cls(top_idx=top, top_val=np.take_along_axis(p, top[..., None], 2)[..., 0],
+                   alt_idx=alt, alt_val=np.take_along_axis(p, alt[..., None], 2)[..., 0],
+                   p_space=p[..., space].copy(), row_sum=p.sum(axis=2, dtype=np.float64))
+
+
+def _reduced_line(r: ReducedFrames, n: int, space: int, beta: float, blank: int
+                  ) -> CTCHypothesis:
+    """Space-biased greedy of line ``n`` from the summaries — the same rules as
+    :func:`biased_greedy_line` (labels from exact float64 comparisons, lowest index on ties)."""
+    import numpy as np
+
+    idx = np.asarray(r.top_idx)[n].astype(np.int64, copy=True)
+    if idx.shape[0] == 0:
+        return CTCHypothesis([], [], [], [], 0.0)
+    mx = np.asarray(r.top_val)[n].astype(np.float64)
+    if not beta:
+        return _path_hypothesis(idx, np.asarray(r.top_val)[n], blank)
+    e = math.exp(beta)
+    ps = np.asarray(r.p_space)[n].astype(np.float64) * e
+    alt = np.asarray(r.alt_idx)[n].astype(np.int64)
+    altv = np.asarray(r.alt_val)[n].astype(np.float64)
+    is_sp = idx == space
+    if beta > 0:
+        take = (~is_sp) & ((ps > mx) | ((ps == mx) & (space < idx)))
+        idx[take] = space
+    else:
+        take = is_sp & ((altv > ps) | ((altv == ps) & (alt < space)))
+        idx[take] = alt[take]
+    # probability of the chosen class: p_space * e^beta, the alternative, or the top value
+    orig = np.where(idx == np.asarray(r.top_idx)[n], mx, altv)
+    num = np.where(idx == space, ps, orig)
+    z = (np.asarray(r.row_sum)[n].astype(np.float64)
+         + np.asarray(r.p_space)[n].astype(np.float64) * (e - 1.0))
+    return _path_hypothesis(idx, (num / z).astype(np.float32), blank)
+
+
+def decode_reduced_lines(r: ReducedFrames, policy: DecodePolicy, *, space: int | None,
+                         is_hangul: object, blank: int = 0) -> DecodeResult:
+    """Greedy (optionally space-biased) decoding from :class:`ReducedFrames`. Gives exactly
+    :func:`decode_lines`'s result for a greedy policy when the summaries are exact (tested);
+    any other mode needs the full distribution and is refused."""
+    import numpy as np
+
+    if policy.mode != "greedy":
+        raise ValueError(f"reduced recogniser output supports greedy decoding only, not "
+                         f"{policy.mode!r} (prefix / selective beam need the full distribution)")
+    top = np.asarray(r.top_idx)
+    greedy = [_path_hypothesis(top[n], np.asarray(r.top_val)[n], blank)
+              for n in range(top.shape[0])]
+    if not policy.biased or space is None:
+        return DecodeResult(final=greedy, greedy=greedy)
+    final: list[CTCHypothesis] = []
+    biased = 0
+    for n, g in enumerate(greedy):
+        beta = policy.space_bias_ko if is_hangul(g.indices) else policy.space_bias_lat  # type: ignore[operator]
+        if beta:
+            biased += 1
+            final.append(_reduced_line(r, n, space, beta, blank))
+        else:
+            final.append(g)
+    return DecodeResult(final=final, greedy=greedy, biased_lines=biased)

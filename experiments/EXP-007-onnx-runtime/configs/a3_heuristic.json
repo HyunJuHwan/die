@@ -1,0 +1,4 @@
+{
+ "_comment": "EXP-007 A3: cudnn_conv_algo_search HEURISTIC (default EXHAUSTIVE)",
+ "cuda_ep_options": {"cudnn_conv_algo_search": "HEURISTIC"}
+}

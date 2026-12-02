@@ -1,0 +1,4 @@
+{
+ "_comment": "EXP-007 A2: arena_extend_strategy kSameAsRequested (default kNextPowerOfTwo)",
+ "cuda_ep_options": {"arena_extend_strategy": "kSameAsRequested"}
+}

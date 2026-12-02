@@ -166,6 +166,19 @@
 
 ONNX 가중치는 Paddle 가중치를 공식 배포자(PaddlePaddle HF 조직)가 변환한 것이다. 변환해도 원본 Apache-2.0 고지 의무는 그대로 남는다(LICENSE_POLICY §3).
 
+**v0.2 Stage C 파생 모델 (2026-12-02, EXP-007/008)**
+
+- 위 ONNX 원본(FP32)을 로컬에서 그래프만 바꾼 파생 파일이다. 새 다운로드는 없다.
+- `models/derived/`(git 제외)에 둔다. 파일마다 JSON 기록(원본·출력 SHA-256, 도구 버전, 변환 설정)을 남긴다.
+- 원본 파일은 바꾸지 않고, 로드할 때 해시를 검증한다.
+- 라이선스와 고지는 원본을 그대로 따른다(Apache-2.0, PaddlePaddle attribution).
+- 변환 도구: `onnx` 1.23.2, `onnxruntime` 1.32.0의 `transformers.float16`·`quantization`. 둘 다 이미 설치돼 있고 MIT/Apache-2.0이다(license audit 대상).
+
+| 파생 모델 | 원본 | 내용 | 사용 범위 | 판정 |
+|---|---|---|---|---|
+| `inference.reduced.v1.<src12>.onnx` (rec) | korean rec onnx `92f0b7785e64` | 출력 축소(ArgMax / ReduceMax / Slice / Cast / ReduceSum 노드 추가, softmax 출력 제거) | greedy 전용 빠른 경로(EXP-007 C) | ALLOW(원본과 같음) |
+| FP16 / INT8 파생본(EXP-008) | det·rec 원본 | 정밀도 변환(설정은 기록 JSON) | 실험(EXP-008) | ALLOW(원본과 같음) |
+
 ### H.2 소프트웨어
 
 | 항목 | 라이선스 | 범위 | 판정 | 비고 |

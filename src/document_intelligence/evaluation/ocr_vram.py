@@ -84,8 +84,9 @@ class _Peak:
             self.peak = max(self.peak, v)
 
 
-def measure(pages: int, batch_sizes: list[int]) -> dict[str, Any]:
-    """One fresh-process measurement (called in a child process)."""
+def measure(pages: int, batch_sizes: list[int], config: str | None = None) -> dict[str, Any]:
+    """One fresh-process measurement (called in a child process). ``config`` = optional
+    ``<EXP-id>/<config>`` overrides (EXP-007: CUDA EP options one at a time)."""
     from document_intelligence.evaluation.baseline_meta import load_snapshot
 
     out: dict[str, Any] = {"phases_mb": {}, "load_before": load_snapshot()}
@@ -99,7 +100,14 @@ def measure(pages: int, batch_sizes: list[int]) -> dict[str, Any]:
     from document_intelligence.ocr.preprocess import ensure_bgr_u8
     from document_intelligence.pipeline.dococr import DocOCRConfig, DocOCREngine
 
-    eng = DocOCREngine(DocOCRConfig(device="cuda"))
+    overrides: dict[str, Any] = {}
+    if config:
+        from document_intelligence.evaluation.ocr_bench import load_experiment_config
+
+        overrides = {k: v for k, v in load_experiment_config(config).items()
+                     if not k.startswith("_")}
+    out["config"] = {"ref": config, "overrides": overrides}
+    eng = DocOCREngine(DocOCRConfig(device="cuda", **overrides))
     eng._check_gate()
     eng.detector.load()
     ph["det_session"] = _used_mb()
@@ -148,7 +156,7 @@ def measure(pages: int, batch_sizes: list[int]) -> dict[str, Any]:
 
 
 def run(pages: int = 6, batch_sizes: list[int] | None = None, repeats: int = 2,
-        log: Any = print) -> dict[str, Any]:
+        log: Any = print, config: str | None = None) -> dict[str, Any]:
     from document_intelligence.evaluation.measure_lock import measurement_lock
 
     bss = batch_sizes or [1, 6, 16]
@@ -157,7 +165,8 @@ def run(pages: int = 6, batch_sizes: list[int] | None = None, repeats: int = 2,
         for i in range(repeats):
             r = subprocess.run(  # noqa: S603 - same interpreter, fixed module
                 [sys.executable, "-B", "-m", "document_intelligence.evaluation.ocr_vram",
-                 "--child", "--pages", str(pages), "--batch-sizes", ",".join(map(str, bss))],
+                 "--child", "--pages", str(pages), "--batch-sizes", ",".join(map(str, bss)),
+                 *(["--config", config] if config else [])],
                 capture_output=True, text=True, timeout=1800, check=False)
             if r.returncode != 0:
                 results.append({"error": r.stderr[-2000:]})
@@ -165,7 +174,7 @@ def run(pages: int = 6, batch_sizes: list[int] | None = None, repeats: int = 2,
                 continue
             results.append(json.loads(r.stdout.strip().splitlines()[-1]))
             log(f"[vram] repeat {i}: ok")
-    return {"pages": pages, "batch_sizes": bss, "repeats": results,
+    return {"pages": pages, "batch_sizes": bss, "config": config, "repeats": results,
             "method": "NVML device-wide used memory (WDDM), fresh process per repeat; "
                       "peak sampled every 5 ms",
             "limits": ["device-wide: other GPU apps included (see load_before/after)",
@@ -179,13 +188,14 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - measuremen
     ap.add_argument("--batch-sizes", default="1,6,16")
     ap.add_argument("--repeats", type=int, default=2)
     ap.add_argument("--child", action="store_true")
+    ap.add_argument("--config", help="<EXP-id>/<config> DocOCRConfig overrides")
     ap.add_argument("--out")
     a = ap.parse_args(argv)
     bss = [int(x) for x in a.batch_sizes.split(",")]
     if a.child:
-        print(json.dumps(measure(a.pages, bss), default=str))
+        print(json.dumps(measure(a.pages, bss, a.config), default=str))
         return 0
-    res = run(a.pages, bss, a.repeats, log=lambda m: print(m, file=sys.stderr))
+    res = run(a.pages, bss, a.repeats, log=lambda m: print(m, file=sys.stderr), config=a.config)
     text = json.dumps(res, indent=2, default=str)
     if a.out:
         from pathlib import Path

@@ -23,9 +23,16 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
+from document_intelligence.adapters.ocr.rec_reduced import OUTPUTS as REDUCED_OUTPUTS
 from document_intelligence.core.model_registry import ModelCatalog, ModelRecord
 from document_intelligence.ocr.charset import Charset, contains_hangul
-from document_intelligence.ocr.ctc import CTCHypothesis, DecodePolicy, decode_lines
+from document_intelligence.ocr.ctc import (
+    CTCHypothesis,
+    DecodePolicy,
+    ReducedFrames,
+    decode_lines,
+    decode_reduced_lines,
+)
 from document_intelligence.ocr.detection import DBParams, DBStats, DetectedBox, db_postprocess
 from document_intelligence.ocr.preprocess import (
     IMAGENET_MEAN,
@@ -379,7 +386,7 @@ class PPOCRRecognizer(_OnnxModel):
                  *, batch_size: int = 6, decoder: str = "greedy",
                  beam_width: int = 8, sort_by_ratio: bool = True,
                  decode_policy: DecodePolicy | None = None, rec_interp: str = "linear",
-                 **kw: Any) -> None:
+                 rec_output: str = "full", **kw: Any) -> None:
         super().__init__(model_id, device, **kw)
         self.batch_size = batch_size
         self.decoder = decoder
@@ -390,11 +397,43 @@ class PPOCRRecognizer(_OnnxModel):
         self.info: RecognizerInfo | None = None
         self.charset: Charset | None = None
         self.spec = RecResizeSpec(interpolation=rec_interp)
+        if rec_output not in ("full", "reduced"):
+            raise ValueError(f"rec_output must be 'full' or 'reduced', not {rec_output!r}")
+        if rec_output == "reduced" and self.policy.mode != "greedy":
+            # approval §8 path separation: beam / selective beam need the full distribution
+            raise ValueError("rec_output='reduced' is the greedy-only fast path; "
+                             f"decoder {self.policy.mode!r} needs the full output")
+        self.rec_output = rec_output
+        self._reduced: Any = None
+        self.reduced_record: dict[str, Any] | None = None
 
     def _after_load(self, session: Any, io: ModelIO, yml: dict[str, Any]) -> None:
         info, charset = inspect_recognizer(session, yml)
         self.info, self.charset = info, charset
         self.spec = RecResizeSpec(height=info.input_height, interpolation=self.rec_interp)
+
+    def load(self) -> None:
+        super().load()
+        if self.rec_output == "reduced" and self._reduced is None:
+            from document_intelligence.adapters.ocr.rec_reduced import reduced_model_for
+            from document_intelligence.runtime.onnx_session import create_session
+
+            cs = self.charset
+            if cs is None or not cs.has_space:
+                raise RuntimeError("reduced output needs a dictionary with a space class")
+            path, rec = reduced_model_for(self.model_dir / "inference.onnx",
+                                          self.model_dir.parent / "derived",
+                                          space_index=len(cs.tokens) - 1)
+            s = create_session(path, self.device, strict=True,
+                               intra_op_threads=self.intra_op_threads,
+                               cuda_options=self.cuda_options)
+            self._reduced = s.session
+            self.reduced_record = rec
+
+    def provider_options(self) -> dict[str, Any] | None:
+        """Effective CUDA EP options of the (full) recogniser session, as ORT reports them."""
+        opts = self.session.get_provider_options().get("CUDAExecutionProvider")
+        return dict(opts) if opts else None
 
     def infer(self, batch: F32Array) -> F32Array:
         sess = self.session
@@ -430,9 +469,18 @@ class PPOCRRecognizer(_OnnxModel):
             bw = rec_batch_width([crops[i] for i in idx], self.spec)
             arr = np.stack([resize_norm_rec(crops[i], bw, self.spec)[0] for i in idx])
             t1 = time.perf_counter()
-            probs = self.infer(arr)
-            t2 = time.perf_counter()
-            res = decode_lines(probs, self.policy, space=space, is_hangul=is_hangul)
+            if self._reduced is not None:
+                sess = self._reduced
+                outs = sess.run(None, {sess.get_inputs()[0].name: arr})
+                t2 = time.perf_counter()
+                red = ReducedFrames(**dict(zip(REDUCED_OUTPUTS, outs, strict=True)))
+                res = decode_reduced_lines(red, self.policy, space=space, is_hangul=is_hangul)
+                frames = int(outs[0].shape[1])
+            else:
+                probs = self.infer(arr)
+                t2 = time.perf_counter()
+                res = decode_lines(probs, self.policy, space=space, is_hangul=is_hangul)
+                frames = int(probs.shape[1])
             for i, h, g in zip(idx, res.final, res.greedy, strict=True):
                 hyps[i] = h
                 ghyps[i] = g
@@ -442,7 +490,7 @@ class PPOCRRecognizer(_OnnxModel):
             timings["rec_preprocess"] += (t1 - t0) * 1e3
             timings["rec_infer"] += (t2 - t1) * 1e3
             timings["rec_decode"] += (t3 - t2) * 1e3
-            batches_meta.append({"size": len(idx), "width": bw, "frames": int(probs.shape[1])})
+            batches_meta.append({"size": len(idx), "width": bw, "frames": frames})
         done = [h for h in hyps if h is not None]
         gdone = [h for h in ghyps if h is not None]
         if len(done) != n or len(gdone) != n:

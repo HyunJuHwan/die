@@ -1,0 +1,4 @@
+{
+ "_comment": "EXP-007 A1: cuDNN conv max workspace off (one option at a time vs ORT defaults)",
+ "cuda_ep_options": {"cudnn_conv_use_max_workspace": "0"}
+}

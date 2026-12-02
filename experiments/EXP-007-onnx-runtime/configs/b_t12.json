@@ -1,0 +1,4 @@
+{
+ "_comment": "EXP-007 B: CPU intra-op threads 12",
+ "intra_op_threads": 12
+}
