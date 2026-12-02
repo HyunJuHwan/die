@@ -33,6 +33,7 @@ if TYPE_CHECKING:
     from numpy.typing import NDArray
 
     F32Array = NDArray[np.float32]
+    F64Array = NDArray[np.float64]
 
 NEG_INF = float("-inf")
 
@@ -116,38 +117,59 @@ def _path_hypothesis(seq: object, prob: object, blank: int = 0) -> CTCHypothesis
     )
 
 
+def _space_bias_norm(probs: F32Array, space: int, e: float) -> F64Array:
+    """Per-frame normaliser of the space-biased distribution, ``Z_t = Σ_c p_c + p_space (e^β−1)``
+    (float64 accumulation). Shared by :func:`biased_greedy_line` and :func:`apply_space_bias` so
+    both paths give bit-identical probabilities (review D8-1)."""
+    import numpy as np
+
+    z: F64Array = (probs.sum(axis=-1, dtype=np.float64)
+                   + probs[..., space].astype(np.float64) * (e - 1.0))
+    return z
+
+
 def biased_greedy_line(probs: F32Array, space: int, beta: float, blank: int = 0
                        ) -> CTCHypothesis:
-    """Greedy decoding of one line ``T×C`` after the space bias, without materialising the
-    biased matrix: only the space column is rescaled (× e^β) and every frame is divided by its
-    new sum ``Z = 1 + p_space (e^β − 1)``. Dividing a whole frame by ``Z`` does not change its
-    argmax, so the best path only changes where the scaled space overtakes the best class
-    (β > 0) or where the space was best and falls below the best non-space class (β < 0).
-    Same result as ``greedy_decode(apply_space_bias(...))`` (tested), O(T·C) once instead of
-    copying the matrix to float64."""
+    """Greedy decoding of one line ``T×C`` under the space bias ``β`` (canonical definition,
+    R-013 §5):
+
+    * label of frame ``t`` = argmax over the unnormalised weights ``p_c · w_c`` with
+      ``w_space = e^β`` and ``w_c = 1`` otherwise, compared exactly in float64, lowest class
+      index on exact ties (numpy ``argmax`` convention). The normaliser is a common positive
+      factor per frame and cannot change the order, so the label is decided before any
+      rounding;
+    * probability = ``float32(p_label · w_label / Z_t)``, ``Z_t`` from :func:`_space_bias_norm`.
+
+    Only the space column is touched (no copy of the matrix): the best path changes only where
+    the weighted space overtakes the best other class (β > 0) or where the space was best and
+    another class reaches it (β < 0). The first version rounded a renormalised float32 matrix
+    before the argmax; that creates ties the defined distribution does not have (review D8-1,
+    quantified in R-013)."""
     import numpy as np
 
     if probs.shape[0] == 0:
         return CTCHypothesis([], [], [], [], 0.0)
     e = math.exp(beta)
     t = np.arange(probs.shape[0])
-    idx = probs.argmax(axis=1)
+    idx = probs.argmax(axis=1)  # lowest index among exact float32 ties
     mx = probs[t, idx].astype(np.float64)
     ps = probs[:, space].astype(np.float64) * e
     is_sp = idx == space
-    if beta < 0 and is_sp.any():
+    if beta > 0:
+        # space overtakes the best class, or ties it and has the lower index
+        take = (~is_sp) & ((ps > mx) | ((ps == mx) & (space < idx)))
+        idx[take] = space
+    elif beta < 0 and is_sp.any():
         rows = np.flatnonzero(is_sp)
         sub = probs[rows].copy()
         sub[:, space] = -1.0
-        alt = sub.argmax(axis=1)
+        alt = sub.argmax(axis=1)  # best other class (lowest index among its ties)
         altv = sub[np.arange(len(rows)), alt].astype(np.float64)
-        take = altv > ps[rows]
+        take = (altv > ps[rows]) | ((altv == ps[rows]) & (alt < space))
         idx[rows[take]] = alt[take]
-    elif beta > 0:
-        idx[(~is_sp) & (ps > mx)] = space
-    z = 1.0 + probs[:, space].astype(np.float64) * (e - 1.0)
     num = np.where(idx == space, ps, probs[t, idx].astype(np.float64))
-    return _path_hypothesis(idx, (num / z).astype(np.float32), blank)
+    return _path_hypothesis(idx, (num / _space_bias_norm(probs, space, e)).astype(np.float32),
+                            blank)
 
 
 def sequence_log_prob(probs: F32Array, labels: list[int], blank: int = 0) -> float:
@@ -358,27 +380,36 @@ class DecodeResult:
 
 
 def apply_space_bias(probs: F32Array, space: int, beta: float) -> F32Array:
-    """``p[:, space] *= e^β`` then renormalise each frame (log-prob offset on a softmax)."""
+    """Materialised space-biased distribution ``p_c · w_c / Z_t`` (float32), used as the input
+    of prefix beam search and of the near-tie check. Same ``Z_t`` as the greedy fast path.
+    Greedy decoding must use :func:`biased_greedy_line` (labels are decided before rounding)."""
     import numpy as np
 
+    e = math.exp(beta)
     p = probs.astype(np.float64, copy=True)
-    p[..., space] *= math.exp(beta)
-    p /= p.sum(axis=-1, keepdims=True)
+    p[..., space] *= e
+    p /= _space_bias_norm(probs, space, e)[..., None]
     return p.astype(np.float32)
 
 
 def space_near_tie(probs: F32Array, space: int, margin: float, blank: int = 0) -> bool:
-    """True if some frame has the space class and another class as its two best classes with
-    a probability gap < ``margin``."""
+    """True if some frame has the space class and the best **non-blank, non-space** class
+    within ``margin`` of each other (pre-registered: "the best non-blank and the space class
+    are within margin m"). The blank is excluded: a blank/space pair is not a space/character
+    near-tie (review D8-4). Note: in blank-dominated frames both values can be small, so a
+    small gap there also counts — this follows the registered wording literally."""
     import numpy as np
 
-    if margin <= 0 or probs.shape[0] == 0:
+    if margin <= 0 or probs.shape[0] == 0 or probs.shape[1] < 3:
         return False
-    top2 = np.argsort(probs, axis=-1)[:, -2:]  # T×2 (second best, best)
-    vals = np.take_along_axis(probs, top2, axis=-1)
-    has_space = (top2 == space).any(axis=1)
-    gap = vals[:, 1] - vals[:, 0]
-    return bool(np.any(has_space & (gap < margin)))
+    lo, hi = sorted((blank, space))
+    parts = [probs[:, :lo], probs[:, lo + 1:hi], probs[:, hi + 1:]]
+    other = np.full(probs.shape[0], -1.0, dtype=np.float64)
+    for q in parts:
+        if q.shape[1]:
+            other = np.maximum(other, q.max(axis=1).astype(np.float64))
+    gap = np.abs(probs[:, space].astype(np.float64) - other)
+    return bool(np.any(gap < margin))
 
 
 def decode_lines(probs: F32Array, policy: DecodePolicy, *, space: int | None,

@@ -51,7 +51,6 @@ from document_intelligence.evaluation.ocr_data import (
     sample_image_path,
 )
 from document_intelligence.evaluation.resources import ResourceMonitor
-from document_intelligence.ocr.postprocess import normalize_text
 
 REF_PY = REPO_ROOT / ".venv-ref" / "Scripts" / "python.exe"
 REF_GPU_PY = REPO_ROOT / ".venv-ref-gpu" / "Scripts" / "python.exe"
@@ -121,8 +120,11 @@ class DocOCRSystem:
                     stages[k].append(v)
             assert res is not None  # noqa: S101 - repeat >= 1
             out[s.id] = PageRun(
+                # text: evaluation-normalised final text (unchanged since v0.1); text_raw /
+                # text_greedy: raw final and raw unbiased greedy, never normalised (approval §5)
                 lines=[PredLineBox(ln.quad.tolist(), ln.text, ln.rec_score,
-                                   normalize_text(ln.text_greedy)) for ln in res.lines],
+                                   text_greedy=ln.text_greedy, text_raw=ln.text_raw)
+                       for ln in res.lines],
                 latency_ms=lat, stages_ms={k: statistics.median(v) for k, v in stages.items()})
             if on_page is not None:
                 on_page(s, out[s.id])
@@ -807,7 +809,8 @@ def _run_system(sname: str, data: dict[str, list[OCRSample]], done: set[tuple[st
                    "metrics": score_sample(s, run, protocol),
                    "pred": [{"quad": ln.quad, "text": ln.text, "score": ln.score,
                              **({"text_greedy": ln.text_greedy}
-                                if ln.text_greedy is not None else {})}
+                                if ln.text_greedy is not None else {}),
+                             **({"text_raw": ln.text_raw} if ln.text_raw is not None else {})}
                             for ln in run.lines]}
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
             fh.flush()

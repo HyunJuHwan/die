@@ -112,11 +112,18 @@ def test_negative_space_bias_removes_a_weak_space_latin_only() -> None:
     assert res2.final[0].indices == [1, 3, 1] and res2.biased_lines == 0
 
 
+# frame 1: space 0.45 vs best non-blank character 'a' 0.40 (blank 0.15): a space/character
+# near-tie with gap 0.05. (P_TIE's middle frame is a blank/space pair, which since review D8-4
+# no longer counts as a near-tie: see test_stage_b_review_fixes.test_near_tie_ignores_blank.)
+P_NEAR = _probs([[0.05, 0.9, 0.0, 0.05], [0.15, 0.40, 0.0, 0.45], [0.05, 0.9, 0.0, 0.05]])
+
+
 def test_selective_beam_triggers_on_near_tie_only() -> None:
-    assert space_near_tie(P_TIE, 3, 0.2)
-    assert not space_near_tie(P_TIE, 3, 0.1)
-    pol = DecodePolicy(mode="selective", sel_margin=0.2)
-    res = decode_lines(np.stack([P_TIE, P_TIE]), pol, space=3, is_hangul=lambda i: False)
+    assert space_near_tie(P_NEAR, 3, 0.1)
+    assert not space_near_tie(P_NEAR, 3, 0.04)
+    assert not space_near_tie(P_TIE, 3, 0.2)  # blank/space pair only
+    pol = DecodePolicy(mode="selective", sel_margin=0.1)
+    res = decode_lines(np.stack([P_NEAR, P_NEAR]), pol, space=3, is_hangul=lambda i: False)
     assert res.beam_lines == 2
     calm = _probs([[0.05, 0.9, 0.0, 0.05]] * 3)
     res = decode_lines(calm[None], pol, space=3, is_hangul=lambda i: False)

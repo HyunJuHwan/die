@@ -150,15 +150,20 @@ def evaluate(samples_by_ds: dict[str, list[OCRSample]], groups: dict[tuple[str, 
                                        interpolation=pol.warp_interp).image for q in quads]
                 texts: list[str] = []
                 greedy_texts: list[str] = []
+                raw_texts: list[str] = []
+                raw_greedy: list[str] = []
                 if crops:
                     rec = eng.recognizer.recognize(crops)
-                    texts = [normalize_text(t) for t in rec.texts_raw]
-                    greedy_texts = [normalize_text(t) for t in (rec.texts_greedy
-                                                                or rec.texts_raw)]
+                    raw_texts = list(rec.texts_raw)
+                    raw_greedy = list(rec.texts_greedy or rec.texts_raw)
+                    texts = [normalize_text(t) for t in raw_texts]
+                    greedy_texts = [normalize_text(t) for t in raw_greedy]
                 base_greedy: dict[int, str] = {}
-                for (li, name), t in zip(index, greedy_texts, strict=True):
+                base_raw: dict[int, tuple[str, str]] = {}  # raw final, raw greedy (§5)
+                for k, ((li, name), t) in enumerate(zip(index, greedy_texts, strict=True)):
                     if name == "base":
                         base_greedy[li] = t
+                        base_raw[li] = (raw_texts[k], raw_greedy[k])
                 per_line: dict[int, dict[str, str]] = defaultdict(dict)
                 for (li, name), t in zip(index, texts, strict=True):
                     per_line[li][name] = t
@@ -171,6 +176,8 @@ def evaluate(samples_by_ds: dict[str, list[OCRSample]], groups: dict[tuple[str, 
                            "group": groups.get((ds, s.id), f"page:{s.id}"),
                            "language": s.language, "kind": s.kind, "gt": g["text"],
                            "hyp": base, "hyp_greedy": base_greedy.get(li, base),
+                           "hyp_raw": base_raw.get(li, ("", ""))[0],
+                           "hyp_greedy_raw": base_raw.get(li, ("", ""))[1],
                            "greedy_exact": int(norm_text(base_greedy.get(li, base))
                                                == norm_text(g["text"])),
                            **line_scores(g["text"], base),

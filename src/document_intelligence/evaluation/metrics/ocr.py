@@ -45,7 +45,8 @@ class PredLineBox:
     quad: list[list[float]]
     text: str
     score: float = 1.0
-    text_greedy: str | None = None  # raw (unbiased greedy) text when the decoder differs
+    text_greedy: str | None = None  # unbiased greedy text, raw (not normalised; approval §5)
+    text_raw: str | None = None  # final decoder output before normalisation (approval §5)
 
 
 def _envelope(q: Sequence[Sequence[float]]) -> list[list[float]]:

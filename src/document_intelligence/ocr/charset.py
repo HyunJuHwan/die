@@ -20,6 +20,30 @@ from dataclasses import dataclass, field
 BLANK = "<blank>"
 
 
+# Hangul code point ranges (Unicode): syllables, conjoining jamo, compatibility jamo, jamo
+# extended A/B, halfwidth jamo. The Korean PP-OCRv5 dictionary contains 238 conjoining and 94
+# compatibility jamo besides the 11,172 syllables, so a syllable-only test misses lines that the
+# model emits as jamo (review D8-3).
+HANGUL_RANGES: tuple[tuple[int, int], ...] = (
+    (0xAC00, 0xD7A3),  # Hangul Syllables
+    (0x1100, 0x11FF),  # Hangul Jamo (conjoining)
+    (0x3130, 0x318F),  # Hangul Compatibility Jamo
+    (0xA960, 0xA97F),  # Hangul Jamo Extended-A
+    (0xD7B0, 0xD7FF),  # Hangul Jamo Extended-B
+    (0xFFA0, 0xFFDC),  # Halfwidth Hangul jamo
+)
+
+
+def is_hangul_char(ch: str) -> bool:
+    o = ord(ch)
+    return any(a <= o <= b for a, b in HANGUL_RANGES)
+
+
+def contains_hangul(text: str) -> bool:
+    """True if ``text`` has at least one Hangul syllable or jamo (any of :data:`HANGUL_RANGES`)."""
+    return any(is_hangul_char(c) for c in text)
+
+
 class CharsetMismatchError(ValueError):
     pass
 

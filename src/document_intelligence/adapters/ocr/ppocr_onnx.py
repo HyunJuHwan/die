@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
 from document_intelligence.core.model_registry import ModelCatalog, ModelRecord
-from document_intelligence.ocr.charset import Charset
+from document_intelligence.ocr.charset import Charset, contains_hangul
 from document_intelligence.ocr.ctc import CTCHypothesis, DecodePolicy, decode_lines
 from document_intelligence.ocr.detection import DBParams, DBStats, DetectedBox, db_postprocess
 from document_intelligence.ocr.preprocess import (
@@ -317,6 +317,12 @@ class RecognizerInfo:
     charset_fingerprint: str
 
 
+def line_is_hangul(tokens: tuple[str, ...] | list[str], idx: list[int]) -> bool:
+    """Script of a decoded line for the script-conditional space bias: Hangul if any emitted
+    token contains a Hangul syllable or jamo (:func:`charset.contains_hangul`)."""
+    return any(contains_hangul(tokens[i]) for i in idx)
+
+
 @dataclass
 class RecognitionOutput:
     hypotheses: list[CTCHypothesis]
@@ -412,7 +418,8 @@ class PPOCRRecognizer(_OnnxModel):
         tokens = charset.tokens
 
         def is_hangul(idx: list[int]) -> bool:
-            return any(0xAC00 <= ord(c) <= 0xD7A3 for i in idx for c in tokens[i])
+            return line_is_hangul(tokens, idx)
+
         order = list(range(n))
         if self.sort_by_ratio:  # similar widths per batch -> less padding compute
             order.sort(key=lambda i: crops[i].shape[1] / max(crops[i].shape[0], 1))
