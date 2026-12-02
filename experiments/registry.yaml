@@ -13,6 +13,7 @@
 version: 1
 updated: "2026-12-02"
 change_log:
+  - "2026-12-02 EXP-005·006 결과 기록: rejected(효과 없음, 사전 등록 종료 규칙). Stage C 종료 — 기본값 변경 후보 없음"
   - "2026-12-02 EXP-008 결과 기록: rejected(FP16 이 GPU에서 느림, INT8 정확도 붕괴). 기본값 변경 없음"
   - "2026-12-02 EXP-008 v2(정적 QDQ에서 인식기 최종 Softmax를 양자화에서 제외) 등록 — v1은 출력이 확률 분포가 아니어서 인식기 로드 검사가 거부(측정 불가). 기준 불변"
   - "2026-12-02 EXP-007 결과 기록: optional(CPU 12스레드, 하드웨어 종속), A1–A3·C rejected(기본값 변경 없음)"
@@ -374,19 +375,19 @@ experiments:
     stage: C
     priority: 7
     kind: [runtime, memory]
-    status: in_progress
+    status: rejected
     hypothesis: "메모리 인식 배치와 폭 버킷이 VRAM·arena 단편화를 줄인다. 배치 구성이 인식 텍스트를 바꾸는지(패딩 폭 의존)를 EXP-003과 함께 확인한다"
     references: [ONNX_RUNTIME.md E6, COMPETITIVE_RESEARCH.md §9.2]
     data: {measure: dev}
     primary_metric: "rec latency + Peak VRAM"
     secondary_metrics: [E2E latency, throughput, Peak RAM, OOM count, text change rate vs batch=1]
     acceptance: "EXP-007 이후 지연 차이 5% 이내면 효과 없음으로 종료"
-    configuration: pending
-    metrics: pending
-    result: pending
-    failure_analysis: pending
-    adoption_decision: pending
-    reproduction_command: pending
+    configuration: "experiments/EXP-005-006-batching-bucketing/configs: bs1 (reference), bs12, bs16 (ratio-sorted), bucket64 (rec_width_bucket 64, batch 6). Implementation 5407a71 (rec_width_bucket, default 0)"
+    metrics: "CUDA legacy_full, one fresh process per config, 3 rotated rounds, repeat 1 (default = v0.2-B, batch 6): page P50 vs default bs12 -5.0 / -1.7 / -0.6 %, bs16 -6.1 / +0.9 / +1.8 %, bucket64 -9.5 / +0.6 / -0.7 %, bs1 +69..+75 %; paired per-page median within +/-3.6 % except round 0 (the default's own round 0 was 8-9 % slower than rounds 1-2). Peak VRAM delta: bs12 +10-11 %, bs16 +26-33 %, bucket64 -1.2..0 %, bs1 -8 %. Lines changed vs default (round 1, 10,999 lines): bs12 98, bs16 197, bucket64 83, bs1 202 (1.8 %); accuracy vs default: all KDoc strict / DocLayNet CER / smoke CER differences inside their CI (e.g. bs12 KDoc -0.73pt [-1.98, 0.0], bucket64 +0.73pt [0.0, +1.97])"
+    result: "No configuration improves CUDA latency by >= 5 % in all rounds or reduces peak VRAM by >= 20 % (larger batches raise it). Batch composition changes the recognised text of ~1-2 % of lines (padding-width effect, as in EXP-003) without a measurable accuracy effect"
+    failure_analysis: "Round 0 of every configuration ran while the GPU was in a slower state (default -8 % between round 0 and 1), so single-round gains are noise; padding columns were not logged per batch (not needed for the decision). Width bucketing does not help because ORT/cuDNN already handles varying widths without re-search cost (EXP-007 A3)"
+    adoption_decision: "Rejected — closed as no effect (pre-registered: latency difference within 5 % after EXP-007). Default rec batch 6 with ratio sort and exact batch width stays"
+    reproduction_command: "docintel ocr bench --profile legacy_full --systems dococr-cuda[@EXP-005/<bs1|bs12|bs16|bucket64>] --repeat 1 (one process per config, rotated x3); analysis raw v02-stageC/exp005/analysis*.txt"
     heldout_openings: []
     preregistration_v2:
       registered: "2026-12-02, before any Stage C measurement; reduced scope (approval D13: 통합·축소)"
@@ -405,19 +406,19 @@ experiments:
     stage: C
     priority: 7
     kind: [runtime]
-    status: planned
+    status: rejected
     hypothesis: "EXP-005와 같은 디렉터리에서 함께 다룬다(종횡비 정렬은 v0.1에 이미 있음, 패딩 -49%)"
     references: [ONNX_RUNTIME.md E6]
     data: {measure: dev}
     primary_metric: "EXP-005와 같음"
     secondary_metrics: []
     acceptance: "EXP-005와 같음"
-    configuration: pending
-    metrics: pending
-    result: pending
-    failure_analysis: pending
-    adoption_decision: pending
-    reproduction_command: pending
+    configuration: "experiments/EXP-005-006-batching-bucketing/configs: bs1 (reference), bs12, bs16 (ratio-sorted), bucket64 (rec_width_bucket 64, batch 6). Implementation 5407a71 (rec_width_bucket, default 0)"
+    metrics: "CUDA legacy_full, one fresh process per config, 3 rotated rounds, repeat 1 (default = v0.2-B, batch 6): page P50 vs default bs12 -5.0 / -1.7 / -0.6 %, bs16 -6.1 / +0.9 / +1.8 %, bucket64 -9.5 / +0.6 / -0.7 %, bs1 +69..+75 %; paired per-page median within +/-3.6 % except round 0 (the default's own round 0 was 8-9 % slower than rounds 1-2). Peak VRAM delta: bs12 +10-11 %, bs16 +26-33 %, bucket64 -1.2..0 %, bs1 -8 %. Lines changed vs default (round 1, 10,999 lines): bs12 98, bs16 197, bucket64 83, bs1 202 (1.8 %); accuracy vs default: all KDoc strict / DocLayNet CER / smoke CER differences inside their CI (e.g. bs12 KDoc -0.73pt [-1.98, 0.0], bucket64 +0.73pt [0.0, +1.97])"
+    result: "No configuration improves CUDA latency by >= 5 % in all rounds or reduces peak VRAM by >= 20 % (larger batches raise it). Batch composition changes the recognised text of ~1-2 % of lines (padding-width effect, as in EXP-003) without a measurable accuracy effect"
+    failure_analysis: "Round 0 of every configuration ran while the GPU was in a slower state (default -8 % between round 0 and 1), so single-round gains are noise; padding columns were not logged per batch (not needed for the decision). Width bucketing does not help because ORT/cuDNN already handles varying widths without re-search cost (EXP-007 A3)"
+    adoption_decision: "Rejected — reported inside EXP-005 (bucket64): no latency or VRAM effect"
+    reproduction_command: "docintel ocr bench --profile legacy_full --systems dococr-cuda[@EXP-005/<bs1|bs12|bs16|bucket64>] --repeat 1 (one process per config, rotated x3); analysis raw v02-stageC/exp005/analysis*.txt"
     heldout_openings: []
   - id: EXP-010
     dir: EXP-010-confidence-calibration
