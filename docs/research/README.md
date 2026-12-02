@@ -29,6 +29,9 @@
 | R-009 | [OCR_EVALUATION_PROTOCOL.md](OCR_EVALUATION_PROTOCOL.md): v0.2 평가 프로토콜 — 데이터 5역할, 근접 중복 가족 분할, 지표 v0.2, 문서 그룹 bootstrap·MDE, 재현 인프라 (ADR-0013) | Evaluation | ✅ v0.2 Stage A | `evaluation/ocr_profiles.py`, `metrics/ocr_ext.py`, `stats.py` |
 | R-010 | [OCR_FROZEN_BASELINE_V01.md](OCR_FROZEN_BASELINE_V01.md): 깨끗한 커밋에서 다시 잰 v0.1 Frozen Baseline, 재현성, 변동, Regression Threshold | Evaluation | ✅ v0.2 Stage A | `evaluation/ocr_bench.py`, `baseline_meta.py` |
 | R-011 | [OCR_ERROR_ANALYSIS.md](OCR_ERROR_ANALYSIS.md): 실제 오류 분포(공백·사전·기호), GT-crop jitter, 품질, VRAM 분해, 연구 우선순위 | R-OCR | ✅ v0.2 Stage A | `evaluation/ocr_error_analysis.py`, `ocr_recog_eval.py`, `ocr_vram.py` |
+| R-012 | [OCR_CROP_SENSITIVITY.md](OCR_CROP_SENSITIVITY.md): crop 경계 민감도와 공식 구현 numerical parity, Golden Artifact (EXP-003) | R-OCR / R-NAT | ✅ v0.2 Stage B (정책 Rejected) | `ocr/crop_policy.py`, `evaluation/crop_parity.py` |
+| R-013 | [OCR_WHITESPACE_DECODING.md](OCR_WHITESPACE_DECODING.md): 선택적 beam과 문자 체계별 공백 bias, 언어별 효과·FCR·비용 (EXP-004) | R-OCR | ✅ v0.2 Stage B (V2 Adopted 후보, D8 리뷰 대기) | `ocr/ctc.py` |
+| R-014 | [OCR_DETECTION_TUNING.md](OCR_DETECTION_TUNING.md): 적응형 검출 해상도(EXP-009)와 DB 파라미터 격자·검출 누락 검토(EXP-002) | R-OCR | ✅ v0.2 Stage B (Rejected) | `pipeline/dococr.py`, `evaluation/det_review.py` |
 | – | [OSS_CONTRIBUTION_CANDIDATES.md](OSS_CONTRIBUTION_CANDIDATES.md): 오픈소스 기여 후보(외부 활동 없음, 승인 필요) | Research | 📝 목록 | – |
 
 DocOCR v0.1 문서(R-003~R-008)는 요구사항에서 정한 파일명(`OCR_PIPELINE.md` 등)을 쓴다. 내용은 TEMPLATE.md 구조를 따른다.
