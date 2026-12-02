@@ -105,3 +105,21 @@ def test_align_correct() -> None:
     assert _align_correct("abx", "abc") == [1, 1, 0]
     assert _align_correct("ab c", "abc") == [1, 1, 0, 1]
     assert _align_correct("", "abc") == []
+
+
+def test_run_report_on_synthetic_records() -> None:
+    from document_intelligence.evaluation.calibration_run import _chars, _report
+
+    rng = np.random.default_rng(3)
+    recs = []
+    for g in range(8):
+        for _ in range(40):
+            m = float(rng.uniform(0.6, 1.0))
+            recs.append({"group": f"g{g}", "mean": m, "min": m * 0.9, "geo": m * 0.95,
+                         "correct": int(rng.uniform() < m ** 4),
+                         "char_probs": [m, m], "char_correct": [1, 0]})
+    c = Isotonic().fit([r["min"] for r in recs], [r["correct"] for r in recs])
+    rep = _report(recs, "mean", c, "min")
+    assert rep["calibrated"]["ece"] <= rep["raw"]["ece"]
+    assert rep["brier_diff"]["groups"] == 8 and set(rep["feature_auroc"]) == {"mean", "min", "geo"}
+    assert len(_chars(recs)) == 2 * len(recs)
