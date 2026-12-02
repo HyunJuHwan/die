@@ -33,6 +33,7 @@
 | R-013 | [OCR_WHITESPACE_DECODING.md](OCR_WHITESPACE_DECODING.md): 선택적 beam과 문자 체계별 공백 bias, 언어별 효과·FCR·비용 (EXP-004) | R-OCR | ✅ v0.2 Stage B (V2′ 채택, ADR-0014) | `ocr/ctc.py` |
 | R-014 | [OCR_DETECTION_TUNING.md](OCR_DETECTION_TUNING.md): 적응형 검출 해상도(EXP-009)와 DB 파라미터 격자·검출 누락 검토(EXP-002) | R-OCR | ✅ v0.2 Stage B (Rejected) | `pipeline/dococr.py`, `evaluation/det_review.py` |
 | R-015 | [OCR_BASELINE_V02B.md](OCR_BASELINE_V02B.md): v0.2-B Baseline — EXP-004 V2′ 채택 후 기준선, Frozen v0.1 대비 줄 단위 차이(공백만), 프로필별 정확도·지연 | Evaluation | ✅ v0.2 Stage B | `evaluation/ocr_bench.py` |
+| R-016 | [OCR_RUNTIME_OPTIMIZATION_V02.md](OCR_RUNTIME_OPTIMIZATION_V02.md): Stage C — VRAM 원인 검증(CUDA EP 옵션), CPU 스레드, 인식 출력 축소(공백 보정 정보 보존), FP16/INT8 파생 모델, 배치·폭 버킷 | R-NAT | ✅ v0.2 Stage C (기본값 변경 없음) | `adapters/ocr/rec_reduced.py`, `adapters/ocr/model_variants.py` |
 | – | [OSS_CONTRIBUTION_CANDIDATES.md](OSS_CONTRIBUTION_CANDIDATES.md): 오픈소스 기여 후보(외부 활동 없음, 승인 필요) | Research | 📝 목록 | – |
 
 DocOCR v0.1 문서(R-003~R-008)는 요구사항에서 정한 파일명(`OCR_PIPELINE.md` 등)을 쓴다. 내용은 TEMPLATE.md 구조를 따른다.
