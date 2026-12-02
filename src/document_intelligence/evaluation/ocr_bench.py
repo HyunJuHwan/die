@@ -735,6 +735,14 @@ def _preflight_systems(meta: dict[str, Any], systems: list[str]) -> None:
                                       f"({', '.join(diff)})")
 
 
+def _lines_from_pred(pred: list[dict[str, Any]]) -> list[PredLineBox]:
+    """Rebuild prediction lines from stored ``pred`` rows (prediction cache), keeping the raw
+    text fields when they were stored (approval §5; Item #16 re-check: a cache hit used to drop
+    ``text_greedy`` / ``text_raw``)."""
+    return [PredLineBox(p["quad"], p["text"], p["score"], text_greedy=p.get("text_greedy"),
+                        text_raw=p.get("text_raw")) for p in pred]
+
+
 def _run_system(sname: str, data: dict[str, list[OCRSample]], done: set[tuple[str, str, str]],
                 meta: dict[str, Any], fh: Any, out: Path, run_id: str, repeat: int,
                 segment: int, protocol: str, use_cache: bool, cache: Any,
@@ -823,8 +831,7 @@ def _run_system(sname: str, data: dict[str, list[OCRSample]], done: set[tuple[st
 
         for s in todo:
             if s.id in cached_rows:
-                emit(s, PageRun([PredLineBox(p["quad"], p["text"], p["score"])
-                                 for p in cached_rows[s.id]["pred"]], []), True)
+                emit(s, PageRun(_lines_from_pred(cached_rows[s.id]["pred"]), []), True)
         mon = ResourceMonitor(children=True, vram_baseline_bytes=vram_pre)
         try:
             with mon:
