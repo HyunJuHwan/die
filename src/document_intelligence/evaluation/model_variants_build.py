@@ -23,10 +23,10 @@ from document_intelligence.runtime.onnx_session import Device
 
 CALIB_DATASETS = ("doclaynet_en_v02", "smoke")  # never kdoc (owner decision 2026-12-01)
 # Percentile calibration keeps every activation in RAM (histograms) and needs equal shapes:
-# det 6 pages (one 960 px centre tile each), rec 24 full batches padded to one width (the full
-# 128 rec batches exhausted 32 GB RAM, 2026-12-02); see _homogeneous
+# det 6 pages (one 960 px centre tile each), rec 8 full batches padded to one width (the full
+# 128 and then 24 rec batches exhausted 32 GB RAM, 2026-12-02); see _homogeneous
 PCT_DET_PAGES = 6
-PCT_REC_BATCHES = 24
+PCT_REC_BATCHES = 8
 PCT_TILE = 960
 
 
