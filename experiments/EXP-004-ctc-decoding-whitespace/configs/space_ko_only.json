@@ -1,0 +1,5 @@
+{
+ "_comment": "EXP-004 candidate V2' (owner decision 2026-12-02, Item #16): V2 space_final with the English/Latin correction removed — beta_ko +2.0 (unchanged, frozen from smoke GT-crop selection), beta_lat 0 (Latin lines decoded by plain greedy). Registered before any V2' measurement; not a result-driven change.",
+ "space_bias_ko": 2.0,
+ "space_bias_lat": 0.0
+}
