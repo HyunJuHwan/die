@@ -111,3 +111,20 @@ def test_derived_graph_computes_the_summaries(tmp_path: Path) -> None:
     assert np.array_equal(got["p_space"], ref.p_space)
     assert got["row_sum"].dtype == np.float64
     assert np.allclose(got["row_sum"], ref.row_sum, rtol=0, atol=1e-12)
+
+
+def test_bucket_width_rounds_up_and_respects_the_cap() -> None:
+    from document_intelligence.ocr.preprocess import RecResizeSpec, bucket_width
+
+    spec = RecResizeSpec()
+    assert bucket_width(330, 0, spec) == 330  # off by default
+    assert bucket_width(330, 64, spec) == 384
+    assert bucket_width(384, 64, spec) == 384
+    assert bucket_width(3190, 64, spec) == 3200  # capped at max_width
+    assert bucket_width(3200, 64, spec) == 3200
+
+
+def test_width_bucket_config_keeps_default_hash() -> None:
+    from document_intelligence.pipeline.dococr import V02_FIELDS, DocOCRConfig
+
+    assert V02_FIELDS["rec_width_bucket"] == 0 == DocOCRConfig().rec_width_bucket

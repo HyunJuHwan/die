@@ -1,0 +1,4 @@
+{
+ "_comment": "EXP-006: batch width rounded up to a multiple of 64 px (batch size 6)",
+ "rec_width_bucket": 64
+}

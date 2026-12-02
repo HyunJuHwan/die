@@ -1,0 +1,4 @@
+{
+ "_comment": "EXP-005: rec batch size 12 (ratio-sorted)",
+ "rec_batch_size": 12
+}

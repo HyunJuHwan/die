@@ -226,6 +226,14 @@ def rec_batch_width(crops: list[U8Array], spec: RecResizeSpec) -> int:
     return min(int(spec.height * ratio), spec.max_width)
 
 
+def bucket_width(width: int, bucket: int, spec: RecResizeSpec) -> int:
+    """EXP-005/006 width bucketing: round a batch width up to a multiple of ``bucket`` px
+    (never above ``spec.max_width``); ``bucket <= 0`` keeps the width (default)."""
+    if bucket <= 0 or width >= spec.max_width:
+        return width
+    return min(-(-width // bucket) * bucket, spec.max_width)
+
+
 def resize_norm_rec(crop: U8Array, batch_width: int, spec: RecResizeSpec
                     ) -> tuple[F32Array, int, ImageTransform]:
     """Resize a text-line crop to height ``spec.height`` keeping aspect ratio, normalise to

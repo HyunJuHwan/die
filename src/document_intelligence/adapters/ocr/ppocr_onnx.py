@@ -39,6 +39,7 @@ from document_intelligence.ocr.preprocess import (
     IMAGENET_STD,
     LimitType,
     RecResizeSpec,
+    bucket_width,
     normalize_to_chw,
     rec_batch_width,
     resize_for_detection,
@@ -396,7 +397,7 @@ class PPOCRRecognizer(_OnnxModel):
                  *, batch_size: int = 6, decoder: str = "greedy",
                  beam_width: int = 8, sort_by_ratio: bool = True,
                  decode_policy: DecodePolicy | None = None, rec_interp: str = "linear",
-                 rec_output: str = "full", **kw: Any) -> None:
+                 rec_output: str = "full", width_bucket: int = 0, **kw: Any) -> None:
         super().__init__(model_id, device, **kw)
         self.batch_size = batch_size
         self.decoder = decoder
@@ -414,6 +415,7 @@ class PPOCRRecognizer(_OnnxModel):
             raise ValueError("rec_output='reduced' is the greedy-only fast path; "
                              f"decoder {self.policy.mode!r} needs the full output")
         self.rec_output = rec_output
+        self.width_bucket = width_bucket  # EXP-005/006; 0 = exact batch width (default)
         self._reduced: Any = None
         self.reduced_record: dict[str, Any] | None = None
 
@@ -476,7 +478,8 @@ class PPOCRRecognizer(_OnnxModel):
         for b0 in range(0, n, self.batch_size):
             idx = order[b0:b0 + self.batch_size]
             t0 = time.perf_counter()
-            bw = rec_batch_width([crops[i] for i in idx], self.spec)
+            bw = bucket_width(rec_batch_width([crops[i] for i in idx], self.spec),
+                              self.width_bucket, self.spec)
             arr = np.stack([resize_norm_rec(crops[i], bw, self.spec)[0] for i in idx])
             t1 = time.perf_counter()
             if self._reduced is not None:

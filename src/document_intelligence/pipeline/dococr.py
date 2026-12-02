@@ -62,6 +62,8 @@ class DocOCRConfig:
     db: DBParams | None = None  # None -> thresholds from inference.yml
     rec_batch_size: int = 6
     rec_sort_by_ratio: bool = True
+    # EXP-005/006: round each rec batch width up to a multiple of this many px (0 = off)
+    rec_width_bucket: int = 0
     decoder: Literal["greedy", "beam", "selective"] = "greedy"
     beam_width: int = 8
     # EXP-004 decoding policy (ocr.ctc.DecodePolicy). Default since v0.2-B (ADR-0014, EXP-004
@@ -121,7 +123,7 @@ class DocOCRConfig:
 V02_FIELDS: dict[str, Any] = {"sel_tau": 0.0, "sel_margin": 0.0, "space_bias_ko": 0.0,
                               "space_bias_lat": 0.0, "crop_policy": None, "det_two_pass": None,
                               "cuda_ep_options": None, "rec_output": "full",
-                              "model_variant": None}
+                              "model_variant": None, "rec_width_bucket": 0}
 
 
 @dataclass
@@ -175,7 +177,8 @@ class DocOCREngine:
             cfg.rec_model_id, cfg.device, batch_size=cfg.rec_batch_size,
             decoder=cfg.decoder, beam_width=cfg.beam_width, sort_by_ratio=cfg.rec_sort_by_ratio,
             decode_policy=cfg.decode_policy(), rec_interp=self.crop_policy.rec_interp,
-            rec_output=cfg.rec_output, profile_prefix=rec_prof,
+            rec_output=cfg.rec_output, width_bucket=cfg.rec_width_bucket,
+            profile_prefix=rec_prof,
             variant=(cfg.model_variant or {}).get("rec"), **kw)
         self.load_ms: dict[str, float] = {}
         self.gate: dict[str, Any] = {}
