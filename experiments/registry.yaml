@@ -13,6 +13,7 @@
 version: 1
 updated: "2026-12-02"
 change_log:
+  - "2026-12-03 EXP-011 결과 기록: rejected(사전 등록 선택 조건을 만족하는 설정 없음, validation 미열람). Stage D 종료 — 기본값 변경 후보 없음"
   - "2026-12-02 EXP-011 preregistration_v2 등록(구현·측정 전): EXP-010 calibrator(Optional)로 선택하는 줄 단위 재시도 — beam/pad2/pad1/rot180, 예산 30%·1회·후보 4, δ 이상일 때만 교체(원본 보존), 미달 시 UNCERTAIN. Stage B 기각 여백은 '선택적 적용' 새 가설로만"
   - "2026-12-02 EXP-010 결과 기록: optional(실문서 줄 confidence ECE −75~−85%, 합성은 효과 없음 → 사전 등록 Adopted 조건 미충족), 검출 calibration rejected. 1차 run은 Platt 발산 버그로 다시 측정"
   - "2026-12-02 Stage D 착수 전(측정·데이터 생성 전) EXP-010 preregistration_v2 등록: KDoc은 적합에 쓰지 않고 고정된 calibrator 평가(presence test proxy)에만, 적합 = 새 합성 smoke seed 2–5 + DocLayNet Tuning, 평가 = DocLayNet legacy + smoke seed 1 + KDoc validation/legacy"
@@ -499,19 +500,19 @@ experiments:
     stage: D
     priority: 9
     kind: [retry]
-    status: in_progress
+    status: rejected
     hypothesis: "H11-1 보정 confidence 하위 줄만 재추론(대체 crop/여백, 고해상도, beam, 180°)하면 추가 비용 ≤ 20%로 오류 일부를 고치고 FCR은 고친 비율보다 충분히 낮다"
     references: [EXP-003/004/009/010 결과]
     data: {explore: dev, decide: validation}
     primary_metric: "KDoc strict presence (validation)"
     secondary_metrics: [fix rate, False Correction Rate, retry ratio, extra latency, UNCERTAIN ratio]
     acceptance: "주 지표 CI 하한 > 0, FCR ≤ fix rate/3 (사전 등록), 추가 지연 ≤ 20%"
-    configuration: pending
-    metrics: pending
-    result: pending
-    failure_analysis: pending
-    adoption_decision: pending
-    reproduction_command: pending
+    configuration: "pipeline/retry.py (86d5d27), configs experiments/EXP-011-adaptive-retry/configs/t{50,60,70}_d{02,05,10}_{all4,crops3}.json (18), calibrator experiments/EXP-010-confidence-calibration/calibrators.json (E2E line, Platt on mean); analysis evaluation/retry_eval.py (9a609ef)"
+    metrics: "dev profile CUDA, two runs each with the default in the same run (ocr-20261202T235656Z-7ea01c, ocr-20261203T000702Z-1bc8a9; the first attempt ocr-20261202T101210Z-32e3fc stalled after 89/969 rows and was not used). Retried lines 9 / 18 / 27 % (tau 0.5 / 0.6 / 0.7); replacements 87-226 per config, most by rot180 (52-81) then pad2 / pad1, beam 2-16; same-text candidates 195-906. Dev KDoc strict 0.5172 -> 0.4943..0.5134 (-0.38 .. -2.30pt); KDoc tests fixed 0-1 / broken 1-7; GT-matched lines (DocLayNet + smoke) fixed 0 / broken 0-1; UNCERTAIN 7-26 % of lines; paired extra page time +7 % (tau 0.5 crops3) .. +138 % (tau 0.7 all4)"
+    result: "H11-1 rejected: no configuration fixes anything measurable — replacements change dozens of lines per configuration but none of them turns a failing KDoc test or a wrong GT-matched line into a correct one, while 1-7 tests break. H11-2 rejected: per-line padding alternatives win the confidence comparison without being more correct. The calibrated confidence ranks upright alternatives of the same line poorly and is highest for many 180-degree readings: a calibrator fitted on upright lines is not a valid comparator across crop / orientation variants"
+    failure_analysis: "Selection by confidence across variants assumes the calibrator transfers to the variants; it does not (rotated / padded crops get confident wrong readings). Errors on KDoc are dominated by spacing, which confidence barely reflects (EXP-010 AUROC 0.56-0.60), so low-confidence triggers rarely hit the lines that fail tests. The crop-disagreement signal (H10-3, AUROC 0.75) was not used as a trigger because it costs a full extra recognition pass (pre-registered as a later candidate). Beam was rarely chosen (2-16 lines). tau >= 0.6 exceeds the 20 % cost limit"
+    adoption_decision: "Rejected (pre-registered: no configuration satisfies false corrections <= fixed / 3 together with <= 20 % extra time; validation not opened). No default change; retry stays off (retry=None). The mechanism (budget, original kept as UDR Correction, UNCERTAIN flag) is kept for future selectors"
+    reproduction_command: "docintel ocr bench --profile dev --systems dococr-cuda,dococr-cuda@EXP-011/<t*_d*_*> --repeat 1 (two runs of 9 configs + default); python scratch an_e11_grid (evaluation.retry_eval.analyse); raw v02-stageD/exp011/grid_selection.txt"
     heldout_openings: []
     preregistration_v2:
       registered: "2026-12-02, after the EXP-010 results (de44018) and BEFORE any EXP-011 implementation or measurement"
