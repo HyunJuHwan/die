@@ -2,7 +2,19 @@
 
 - 상태: 완료(Stage E). 요구서 §27 "OCR_PERFORMANCE_COMPARISON", §32 Final Comparison의 근거
 - 측정 조건:
-  - 모든 측정은 고정 커밋에서 했다(`02fd392`, `docs/DOCOCR_V02_FREEZE.md`). Combined는 접근 기록 커밋 `d290544`(엔진 동일, 깨끗한 트리)에서 했다.
+  - Final Blind는 고정 커밋 `02fd392`(`docs/DOCOCR_V02_FREEZE.md`)에서 쟀다. Combined는 접근 기록 커밋 `d290544`(엔진 경로는 `02fd392`와 동일)에서 쟀다.
+  - **트리 상태(두 기준을 함께 적는다)**:
+
+| run | `environment.git_dirty` (untracked 포함, `git status --porcelain`) | 추적 파일 기준 (`baseline_meta.git`, `--untracked-files=no`) |
+|---|---|---|
+| Final Blind `991395` | false | clean, `dirty_files` 없음 |
+| legacy_full `c3f205` | false | clean |
+| dev `3869a5` | **true** | clean, `dirty_files` 없음 |
+| validation `c51c35` | **true** | clean, `dirty_files` 없음 |
+
+  - dev·validation이 dirty인 이유: 측정 중에 새 문서 파일(untracked, 이 Stage E 문서들)을 만들고 있었다.
+  - 추적 파일(엔진·설정·평가 코드)은 바뀌지 않았다. 그래서 "clean"은 **추적 파일 기준(tracked-only)**이다.
+  - `baseline_eligible`도 이 기준으로 판정한다.
   - v0.1 = `dococr-<dev>@EXP-004/v01_greedy`(β 0). Frozen v0.1을 112/112페이지 텍스트·좌표 그대로 재현한다(§4).
   - v0.2 = 고정 기본값(V2′)
 - run(원자료, git 제외):
@@ -11,6 +23,8 @@
   - 모두 `baseline_missing = []`
 - 측정 환경: i7-14700F, RTX 3050 8 GB, Windows 11, ORT 1.32.0. GPU 데스크톱 앱 23–25개를 켠 상태다(종료 요청 안 함, D5-b).
 - 통계: 문서 그룹 paired bootstrap 10,000회, 95% CI, MDE. 그룹이 5개 미만이면 결론 불가로 둔다.
+- 지표 정의: KDoc **엄격 presence** = 사람이 검증한 `text_present` test 중, test 문자열이 페이지 출력(줄을 개행으로 이은 텍스트)에 정규화 후 부분문자열 편집 거리 `max_diffs` 이하로 나타나는 비율(공백 포함, Myers 근사 매칭). **공백 무시 presence**는 양쪽에서 공백을 지운 같은 계산.
+- 지연 근거: **legacy_full repeat 3 run(`c3f205`)만** 쓴다(§5). dev·validation은 repeat 1이라 정확도 근거로만 쓴다.
 - 작성일: 2026-12-03
 
 ## 1. Final Blind Test (1회 개봉, 결과를 보고 설정을 바꾸지 않음)
@@ -105,14 +119,15 @@
 
 | 시스템 | KDoc 엄격 | KDoc P50 / P95 (ms) | 출처·제한 |
 |---|---|---|---|
-| 공식 PaddleOCR GPU (paddle 3.3.1) | 47.4% | 642 / 1,720 | R-010 Frozen run `41069a`(repeat 3) |
+| 공식 PaddleOCR GPU (paddle 3.3.1) | 47.4% | 642 / 1,720 | R-010 Frozen run `41069a`(repeat 3). **별도 세션(2026-12-01) 참고값**이고 같은 세션 비교가 아니다 |
 | 공식 PaddleOCR CPU | 47.4% | 25,769 / 57,209 | R-007, **oneDNN 꺼짐(Paddle 3.3.1 충돌), repeat 1** — 속도 비교에 쓰지 않는다 |
 | RapidOCR 3.10 CPU (같은 ONNX·사전) | 48.2% | 3,097 / 7,478 | R-007 §5.1, repeat 3 |
 | DocOCR v0.1 CUDA / CPU | 47.4% | 823 / 4,805 · 2,596 / 6,780 | 이번 측정 |
 | **DocOCR v0.2 CUDA / CPU** | **60.2%** | 886 / 4,747 · 2,667 / 7,004 | 이번 측정 |
 
 - 같은 가중치의 네 경로(공식 CPU·GPU, DocOCR CPU·CUDA)는 v0.1에서 정확도가 같았다(47.4%).
-- v0.2의 한국어 공백 보정이 이 차이를 만든다. 공식 GPU는 KDoc P50에서 여전히 약 25% 빠르다(642 vs 823–886 ms).
+- v0.2의 한국어 공백 보정이 이 차이를 만든다.
+- 공식 GPU의 KDoc P50(642 ms)은 별도 세션 참고값이다. 이번 세션 DocOCR(823–886 ms)과 단순 비교하면 약 25% 빠르지만, 같은 조건 비교가 아니다.
 - 공식 구현과 RapidOCR은 이번 단계에서 다시 재지 않았다(D4: 기존 결과 재사용).
 
 ## 8. 한계

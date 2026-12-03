@@ -15,14 +15,16 @@
 - **v0.2는 같은 모델·같은 속도로 한국어 실문서의 원문 재현을 크게 올렸다.**
   - 개발 중 한 번도 열지 않은 Final Blind KDoc에서 엄격 presence가 0.431에서 **0.586(+15.6pt, 95% CI [+9.6, +24.0])**이 됐다.
   - 영어 출력은 v0.1과 같다.
-  - 전체 페이지 지연 차이는 0–1%다.
+  - 페이지 지연 차이는 legacy_full repeat 3 run(같은 run, 같은 페이지 짝 중앙값) 기준 CUDA −0.0%, CPU +0.7%다(KDoc 페이지 +2–3%). dev·validation(repeat 1)은 지연 근거로 쓰지 않는다.
+  - 부작용: legacy 한글 줄 3,318개 중 602줄이 바뀌었다(공백만 592). **10줄은 문자가 1–2개 빠졌다**(한 프레임 문자가 공백 프레임으로 바뀜, `OCR_FAILURE_CASES.md` §1).
+- 지표 정의: KDoc **엄격 presence** = 사람이 검증한 `text_present` test 중, test 문자열이 페이지 출력(줄을 개행으로 이은 텍스트)에 정규화 후 부분문자열 편집 거리 `max_diffs` 이하로 나타나는 비율(공백 포함, Myers 근사 매칭). **공백 무시 presence**는 양쪽에서 공백을 지운 같은 계산.
 - 이득은 한국어 띄어쓰기 보정 하나(EXP-004 V2′)에서 온다. 나머지 10개 최적화 실험은 사전 등록 기준을 넘지 못했고, 그 원인을 기록했다.
 
 ## 1. Baseline Summary
 
 | 시스템 | KDoc 엄격 presence (legacy 48p) | 같은 가중치 대비 | KDoc P50 (ms) | 비고 |
 |---|---|---|---|---|
-| 공식 PaddleOCR GPU (paddle 3.3.1) | 47.4% | 기준 | 642 | R-007 / R-010, repeat 3 |
+| 공식 PaddleOCR GPU (paddle 3.3.1) | 47.4% | 기준 | 642 | R-007 / R-010, repeat 3. **별도 세션(2026-12-01) 참고값** |
 | 공식 PaddleOCR CPU | 47.4% | 같음 | 25,769 | oneDNN 꺼짐(버전 충돌), repeat 1 — 속도 비교 제외 |
 | RapidOCR 3.10 CPU (같은 ONNX) | 48.2% | 같은 수준 | 3,097 | R-007 §5.1 |
 | **DocOCR v0.1** CUDA / CPU | 47.4% | 같음(텍스트 93–94% 줄 일치, 차이는 좌표 정수화) | 823 / 2,596 | Frozen v0.1, 깨끗한 커밋에서 비트 단위로 재현(R-010) |
@@ -57,8 +59,8 @@ v0.1의 결론은 "같은 가중치, 같은 정확도, 독립 구현"이다. 남
 | legacy KDoc 엄격 / 숫자 | 0.475 / 0.300 | 0.602 / 0.491 | |
 | legacy DocLayNet aligned CER | 0.1809 | 0.1809(동일) | |
 | legacy smoke CER (합성) | 0.117 | 0.082 (−3.47pt [−6.93, −1.00]) | |
-| **CPU vs CPU** 지연 (짝 중앙값) | – | +0.7% (KDoc +2.0%) | repeat 3 |
-| **GPU vs GPU** 지연 (짝 중앙값) | – | −0.0% (KDoc +3.4%) | repeat 3 |
+| **CPU vs CPU** 지연 (짝 중앙값) | – | +0.7% (KDoc +2.0%) | legacy_full repeat 3 run `c3f205`만 |
+| **GPU vs GPU** 지연 (짝 중앙값) | – | −0.0% (KDoc +3.4%) | legacy_full repeat 3 run `c3f205`만 |
 | Accuracy vs Latency | KDoc 47.4% @ 823 ms (CUDA) | **60.2% @ 886 ms** | 같은 지연대에서 +12.8pt |
 | RAM / VRAM | RSS 2.2 GB(CUDA) / 4.1 GB(CPU), VRAM Δ 4.8 GB | 같은 수준 | 장치 전체 측정(WDDM) |
 | 언어별 | 한국어 실문서·합성·혼합 개선, 영어 동일 | | §3 표 |

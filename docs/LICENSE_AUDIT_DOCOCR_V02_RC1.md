@@ -15,6 +15,17 @@
 | ML env (`.venv-ml`) | 63 배포판, 플래그 0, unknown 0 |
 | `scripts/check_wheel.py` | OK (product wheel에 ML 런타임·benchmark 의존성 없음) |
 | `.venv-ref`(공식 PaddleOCR 참조 실행 전용, git 제외, 제품 미포함) | 73 배포판 중 플래그 2(python-bidi LGPL, crc32c LGPLv2+, 둘 다 전이 의존성). product 패키지는 import하지 않는다(architecture test). 재배포하지 않는다 |
+| NVIDIA CUDA/cuDNN 런타임 DLL | 자동 감사에 나타나지 않는다(패키지 메타데이터에 NVIDIA 항목 없음). 근거는 아래 두 행이다 |
+
+**NVIDIA 런타임: benchmark 전용, 재배포 제외**
+
+- ML env의 CUDA EP는 `onnxruntime.preload_dlls()`로 pip 패키지(torch 포함)의 NVIDIA DLL을 찾는다.
+  - `docs/LICENSE_INVENTORY.md` §G.1의 **torch 2.15.0+cu132 행**: COND. Windows CUDA wheel이 NVIDIA CUDA/cuDNN 런타임 DLL을 내장한다. NVIDIA 라이선스를 따르고, 재배포는 Phase 5 패키징 검토 대상이다.
+- 공식 GPU 참조 환경(`.venv-ref-gpu`):
+  - LICENSE_INVENTORY의 **nvidia-cuda-runtime-cu12 / nvidia-cudnn-cu12 외 행**: "NVIDIA Proprietary Software", COND(benchmark), **재배포 안 함**.
+- 두 런타임 모두 product wheel에 들어가지 않는다(`scripts/check_wheel.py` OK). 이 RC는 이들을 배포하지 않는다.
+- product 배포에 GPU 런타임을 포함하려면 NVIDIA SLA 재배포 조건을 따로 검토해야 한다.
+- **A1(가중치)과 별개로 product 프로필 차단은 그대로 유지한다.**
 
 Stage E 게이트 로그: `evaluation/reports/raw/v02-stageA/gate-stageE-final/`
 
