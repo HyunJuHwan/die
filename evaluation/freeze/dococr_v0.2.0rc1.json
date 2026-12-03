@@ -1,0 +1,690 @@
+{
+ "kind": "DocOCR default-configuration freeze (Stage E, before opening the Final Blind)",
+ "created_at": "2026-12-03T00:25:58+00:00",
+ "package_version": "0.2.0rc1",
+ "git_parent": "dd7ab7e1bafbc4658d12616887832b54a91c6162",
+ "git_dirty_files": [
+  "M pyproject.toml",
+  " M src/document_intelligence/__init__.py",
+  " M uv.lock"
+ ],
+ "adr": "ADR-0014 (EXP-004 V2' default); everything else as v0.1 (ADR-0012)",
+ "default_cpu": {
+  "det_model": "ppocr.v5.mobile_det",
+  "rec_model": "ppocr.v5.korean_mobile_rec",
+  "det_revision": "e6f4fa85f00e168c862bc462aebca69eef9b3d3d",
+  "rec_revision": "5c6f574b8e2230adf4287b33e736d71b9fabd28e",
+  "device": "cpu",
+  "det_ep": "CPUExecutionProvider",
+  "rec_ep": "CPUExecutionProvider",
+  "det_limit": "min:64",
+  "db": {
+   "thresh": 0.3,
+   "box_thresh": 0.6,
+   "max_candidates": 1000,
+   "unclip_ratio": 1.5,
+   "min_size": 3.0,
+   "score_mode": "fast",
+   "use_dilation": false
+  },
+  "decoder": "greedy",
+  "rec_batch_size": 6,
+  "intra_op_threads": null,
+  "cuda_tf32": null,
+  "model_files": {
+   "ppocr.v5.mobile_det/inference.onnx": "a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d",
+   "ppocr.v5.mobile_det/inference.yml": "98069072e1b6b37d727fd9d9f11725faa46d6ea0de012f2ed26caea011c37699",
+   "ppocr.v5.korean_mobile_rec/inference.onnx": "92f0b7785e64fc9090106a241cf4c1eb97472824558272751b88a2a4476d3a08",
+   "ppocr.v5.korean_mobile_rec/inference.yml": "f757fa1c40e99edcf27e9cce879b93eb2a51fa46f5ef39095689b8c37dd75998"
+  },
+  "dictionary": {
+   "sha256": "2adda93b03f553a4b505f2f3ec9c61e57e16978c4c8006dcc966798ea8645bd9",
+   "classes": 11947,
+   "layout": "index 0 = CTC blank, then inference.yml character_dict in order, last = space (use_space_char)",
+   "source": "rec inference.yml"
+  },
+  "rec_output": "per-frame softmax probabilities (verified: rows sum to 1)",
+  "precision": "fp32",
+  "config": {
+   "device": "cpu",
+   "det_model_id": "ppocr.v5.mobile_det",
+   "rec_model_id": "ppocr.v5.korean_mobile_rec",
+   "det_limit_side_len": 64,
+   "det_limit_type": "min",
+   "det_max_side_limit": 4000,
+   "db": null,
+   "rec_batch_size": 6,
+   "rec_sort_by_ratio": true,
+   "rec_width_bucket": 0,
+   "decoder": "greedy",
+   "beam_width": 8,
+   "sel_tau": 0.0,
+   "sel_margin": 0.0,
+   "space_bias_ko": 2.0,
+   "space_bias_lat": 0.0,
+   "crop_policy": null,
+   "det_two_pass": null,
+   "cuda_ep_options": null,
+   "rec_output": "full",
+   "model_variant": null,
+   "retry": null,
+   "rec_score_thresh": 0.0,
+   "dedupe": true,
+   "intra_op_threads": null,
+   "cuda_tf32": false,
+   "profile_prefix": null,
+   "models_dir": null,
+   "deployment_profile": "benchmark",
+   "skip_artifact_verification": false,
+   "db_effective": {
+    "thresh": 0.3,
+    "box_thresh": 0.6,
+    "max_candidates": 1000,
+    "unclip_ratio": 1.5,
+    "min_size": 3.0,
+    "score_mode": "fast",
+    "use_dilation": false
+   }
+  },
+  "config_sha256": "c49a5fcf5fa9a52c91a5c788f31bd49fd54516cb671929aba848a07a219de21a",
+  "preprocessing": {
+   "det_resize": "min:64, multiple of 32, max side 4000, cv2 INTER_LINEAR",
+   "det_normalize": {
+    "mean": [
+     0.485,
+     0.456,
+     0.406
+    ],
+    "std": [
+     0.229,
+     0.224,
+     0.225
+    ],
+    "scale": 0.00392156862745098,
+    "channel_order": "BGR"
+   },
+   "crop": "DLT homography + cv2.warpPerspective INTER_CUBIC, BORDER_REPLICATE; size int(max edge lengths); rotate 90° CCW if H/W >= 1.5",
+   "crop_policy": {
+    "rounding": "none",
+    "pad_x_px": 0.0,
+    "pad_y_px": 0.0,
+    "pad_x_rel": 0.0,
+    "pad_y_rel": 0.0,
+    "warp_interp": "cubic",
+    "rec_interp": "linear"
+   },
+   "rec_resize": {
+    "height": 48,
+    "min_width": 320,
+    "max_width": 3200,
+    "interpolation": "INTER_LINEAR",
+    "normalize": "(x/255 - 0.5) / 0.5",
+    "pad": "right, zeros"
+   },
+   "rec_batch": {
+    "size": 6,
+    "sort_by_ratio": true,
+    "sort": "stable (list.sort)"
+   }
+  },
+  "postprocessing": {
+   "db": {
+    "thresh": 0.3,
+    "box_thresh": 0.6,
+    "max_candidates": 1000,
+    "unclip_ratio": 1.5,
+    "min_size": 3.0,
+    "score_mode": "fast",
+    "use_dilation": false
+   },
+   "decoder": "greedy",
+   "beam_width": null,
+   "decode_policy": {
+    "mode": "greedy",
+    "beam_width": 8,
+    "sel_tau": 0.0,
+    "sel_margin": 0.0,
+    "space_bias_ko": 2.0,
+    "space_bias_lat": 0.0
+   },
+   "rec_score_thresh": 0.0,
+   "dedupe": {
+    "enabled": true,
+    "iou": 0.5,
+    "containment": 0.9
+   },
+   "text_normalisation": "Unicode NFC (raw text kept as text_raw)",
+   "reading_order": "postprocess.sort_reading_order(overlap=0.5) v0.1",
+   "empty_text": "dropped after recognition (flag empty_text)"
+  },
+  "cuda_provider_options": null,
+  "rec_output_mode": "full",
+  "model_variants": {
+   "det": null,
+   "rec": null
+  }
+ },
+ "default_cuda": {
+  "det_model": "ppocr.v5.mobile_det",
+  "rec_model": "ppocr.v5.korean_mobile_rec",
+  "det_revision": "e6f4fa85f00e168c862bc462aebca69eef9b3d3d",
+  "rec_revision": "5c6f574b8e2230adf4287b33e736d71b9fabd28e",
+  "device": "cuda",
+  "det_ep": "CUDAExecutionProvider",
+  "rec_ep": "CUDAExecutionProvider",
+  "det_limit": "min:64",
+  "db": {
+   "thresh": 0.3,
+   "box_thresh": 0.6,
+   "max_candidates": 1000,
+   "unclip_ratio": 1.5,
+   "min_size": 3.0,
+   "score_mode": "fast",
+   "use_dilation": false
+  },
+  "decoder": "greedy",
+  "rec_batch_size": 6,
+  "intra_op_threads": null,
+  "cuda_tf32": false,
+  "model_files": {
+   "ppocr.v5.mobile_det/inference.onnx": "a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d",
+   "ppocr.v5.mobile_det/inference.yml": "98069072e1b6b37d727fd9d9f11725faa46d6ea0de012f2ed26caea011c37699",
+   "ppocr.v5.korean_mobile_rec/inference.onnx": "92f0b7785e64fc9090106a241cf4c1eb97472824558272751b88a2a4476d3a08",
+   "ppocr.v5.korean_mobile_rec/inference.yml": "f757fa1c40e99edcf27e9cce879b93eb2a51fa46f5ef39095689b8c37dd75998"
+  },
+  "dictionary": {
+   "sha256": "2adda93b03f553a4b505f2f3ec9c61e57e16978c4c8006dcc966798ea8645bd9",
+   "classes": 11947,
+   "layout": "index 0 = CTC blank, then inference.yml character_dict in order, last = space (use_space_char)",
+   "source": "rec inference.yml"
+  },
+  "rec_output": "per-frame softmax probabilities (verified: rows sum to 1)",
+  "precision": "fp32",
+  "config": {
+   "device": "cuda",
+   "det_model_id": "ppocr.v5.mobile_det",
+   "rec_model_id": "ppocr.v5.korean_mobile_rec",
+   "det_limit_side_len": 64,
+   "det_limit_type": "min",
+   "det_max_side_limit": 4000,
+   "db": null,
+   "rec_batch_size": 6,
+   "rec_sort_by_ratio": true,
+   "rec_width_bucket": 0,
+   "decoder": "greedy",
+   "beam_width": 8,
+   "sel_tau": 0.0,
+   "sel_margin": 0.0,
+   "space_bias_ko": 2.0,
+   "space_bias_lat": 0.0,
+   "crop_policy": null,
+   "det_two_pass": null,
+   "cuda_ep_options": null,
+   "rec_output": "full",
+   "model_variant": null,
+   "retry": null,
+   "rec_score_thresh": 0.0,
+   "dedupe": true,
+   "intra_op_threads": null,
+   "cuda_tf32": false,
+   "profile_prefix": null,
+   "models_dir": null,
+   "deployment_profile": "benchmark",
+   "skip_artifact_verification": false,
+   "db_effective": {
+    "thresh": 0.3,
+    "box_thresh": 0.6,
+    "max_candidates": 1000,
+    "unclip_ratio": 1.5,
+    "min_size": 3.0,
+    "score_mode": "fast",
+    "use_dilation": false
+   }
+  },
+  "config_sha256": "13274c7b8b4aab9f968e2bb5a638b2d3ad02b089b85ec8eb43f32dc331df60d8",
+  "preprocessing": {
+   "det_resize": "min:64, multiple of 32, max side 4000, cv2 INTER_LINEAR",
+   "det_normalize": {
+    "mean": [
+     0.485,
+     0.456,
+     0.406
+    ],
+    "std": [
+     0.229,
+     0.224,
+     0.225
+    ],
+    "scale": 0.00392156862745098,
+    "channel_order": "BGR"
+   },
+   "crop": "DLT homography + cv2.warpPerspective INTER_CUBIC, BORDER_REPLICATE; size int(max edge lengths); rotate 90° CCW if H/W >= 1.5",
+   "crop_policy": {
+    "rounding": "none",
+    "pad_x_px": 0.0,
+    "pad_y_px": 0.0,
+    "pad_x_rel": 0.0,
+    "pad_y_rel": 0.0,
+    "warp_interp": "cubic",
+    "rec_interp": "linear"
+   },
+   "rec_resize": {
+    "height": 48,
+    "min_width": 320,
+    "max_width": 3200,
+    "interpolation": "INTER_LINEAR",
+    "normalize": "(x/255 - 0.5) / 0.5",
+    "pad": "right, zeros"
+   },
+   "rec_batch": {
+    "size": 6,
+    "sort_by_ratio": true,
+    "sort": "stable (list.sort)"
+   }
+  },
+  "postprocessing": {
+   "db": {
+    "thresh": 0.3,
+    "box_thresh": 0.6,
+    "max_candidates": 1000,
+    "unclip_ratio": 1.5,
+    "min_size": 3.0,
+    "score_mode": "fast",
+    "use_dilation": false
+   },
+   "decoder": "greedy",
+   "beam_width": null,
+   "decode_policy": {
+    "mode": "greedy",
+    "beam_width": 8,
+    "sel_tau": 0.0,
+    "sel_margin": 0.0,
+    "space_bias_ko": 2.0,
+    "space_bias_lat": 0.0
+   },
+   "rec_score_thresh": 0.0,
+   "dedupe": {
+    "enabled": true,
+    "iou": 0.5,
+    "containment": 0.9
+   },
+   "text_normalisation": "Unicode NFC (raw text kept as text_raw)",
+   "reading_order": "postprocess.sort_reading_order(overlap=0.5) v0.1",
+   "empty_text": "dropped after recognition (flag empty_text)"
+  },
+  "cuda_provider_options": {
+   "device_id": "0",
+   "has_user_compute_stream": "0",
+   "cudnn_conv1d_pad_to_nc1d": "0",
+   "user_compute_stream": "0",
+   "gpu_external_alloc": "0",
+   "gpu_mem_limit": "18446744073709551615",
+   "enable_cuda_graph": "0",
+   "gpu_external_free": "0",
+   "gpu_external_empty_cache": "0",
+   "arena_extend_strategy": "kNextPowerOfTwo",
+   "cudnn_conv_algo_search": "EXHAUSTIVE",
+   "do_copy_in_default_stream": "1",
+   "enable_cudnn": "1",
+   "cudnn_conv_use_max_workspace": "1",
+   "external_data_loader_chunk_bytes": "2097152",
+   "min_num_runs_before_cuda_graph_capture": "2",
+   "tunable_op_enable": "0",
+   "tunable_op_tuning_enable": "0",
+   "tunable_op_max_tuning_duration_ms": "0",
+   "prefer_nhwc": "0",
+   "use_ep_level_unified_stream": "0",
+   "use_tf32": "0",
+   "sdpa_kernel": "0",
+   "fuse_conv_bias": "0",
+   "external_data_loader_reading_threads": "4",
+   "external_data_loader_pinned_memory_bytes": "33554432"
+  },
+  "rec_output_mode": "full",
+  "model_variants": {
+   "det": null,
+   "rec": null
+  }
+ },
+ "v01_equivalent_cuda": {
+  "det_model": "ppocr.v5.mobile_det",
+  "rec_model": "ppocr.v5.korean_mobile_rec",
+  "det_revision": "e6f4fa85f00e168c862bc462aebca69eef9b3d3d",
+  "rec_revision": "5c6f574b8e2230adf4287b33e736d71b9fabd28e",
+  "device": "cuda",
+  "det_ep": "CUDAExecutionProvider",
+  "rec_ep": "CUDAExecutionProvider",
+  "det_limit": "min:64",
+  "db": {
+   "thresh": 0.3,
+   "box_thresh": 0.6,
+   "max_candidates": 1000,
+   "unclip_ratio": 1.5,
+   "min_size": 3.0,
+   "score_mode": "fast",
+   "use_dilation": false
+  },
+  "decoder": "greedy",
+  "rec_batch_size": 6,
+  "intra_op_threads": null,
+  "cuda_tf32": false,
+  "model_files": {
+   "ppocr.v5.mobile_det/inference.onnx": "a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d",
+   "ppocr.v5.mobile_det/inference.yml": "98069072e1b6b37d727fd9d9f11725faa46d6ea0de012f2ed26caea011c37699",
+   "ppocr.v5.korean_mobile_rec/inference.onnx": "92f0b7785e64fc9090106a241cf4c1eb97472824558272751b88a2a4476d3a08",
+   "ppocr.v5.korean_mobile_rec/inference.yml": "f757fa1c40e99edcf27e9cce879b93eb2a51fa46f5ef39095689b8c37dd75998"
+  },
+  "dictionary": {
+   "sha256": "2adda93b03f553a4b505f2f3ec9c61e57e16978c4c8006dcc966798ea8645bd9",
+   "classes": 11947,
+   "layout": "index 0 = CTC blank, then inference.yml character_dict in order, last = space (use_space_char)",
+   "source": "rec inference.yml"
+  },
+  "rec_output": "per-frame softmax probabilities (verified: rows sum to 1)",
+  "precision": "fp32",
+  "config": {
+   "device": "cuda",
+   "det_model_id": "ppocr.v5.mobile_det",
+   "rec_model_id": "ppocr.v5.korean_mobile_rec",
+   "det_limit_side_len": 64,
+   "det_limit_type": "min",
+   "det_max_side_limit": 4000,
+   "db": null,
+   "rec_batch_size": 6,
+   "rec_sort_by_ratio": true,
+   "rec_width_bucket": 0,
+   "decoder": "greedy",
+   "beam_width": 8,
+   "sel_tau": 0.0,
+   "sel_margin": 0.0,
+   "space_bias_ko": 0.0,
+   "space_bias_lat": 0.0,
+   "crop_policy": null,
+   "det_two_pass": null,
+   "cuda_ep_options": null,
+   "rec_output": "full",
+   "model_variant": null,
+   "retry": null,
+   "rec_score_thresh": 0.0,
+   "dedupe": true,
+   "intra_op_threads": null,
+   "cuda_tf32": false,
+   "profile_prefix": null,
+   "models_dir": null,
+   "deployment_profile": "benchmark",
+   "skip_artifact_verification": false,
+   "db_effective": {
+    "thresh": 0.3,
+    "box_thresh": 0.6,
+    "max_candidates": 1000,
+    "unclip_ratio": 1.5,
+    "min_size": 3.0,
+    "score_mode": "fast",
+    "use_dilation": false
+   }
+  },
+  "config_sha256": "870bc9e2a9117a45fcc274caf9d2456bcc1140c14f187fdc4823b604989fc9d7",
+  "preprocessing": {
+   "det_resize": "min:64, multiple of 32, max side 4000, cv2 INTER_LINEAR",
+   "det_normalize": {
+    "mean": [
+     0.485,
+     0.456,
+     0.406
+    ],
+    "std": [
+     0.229,
+     0.224,
+     0.225
+    ],
+    "scale": 0.00392156862745098,
+    "channel_order": "BGR"
+   },
+   "crop": "DLT homography + cv2.warpPerspective INTER_CUBIC, BORDER_REPLICATE; size int(max edge lengths); rotate 90° CCW if H/W >= 1.5",
+   "crop_policy": {
+    "rounding": "none",
+    "pad_x_px": 0.0,
+    "pad_y_px": 0.0,
+    "pad_x_rel": 0.0,
+    "pad_y_rel": 0.0,
+    "warp_interp": "cubic",
+    "rec_interp": "linear"
+   },
+   "rec_resize": {
+    "height": 48,
+    "min_width": 320,
+    "max_width": 3200,
+    "interpolation": "INTER_LINEAR",
+    "normalize": "(x/255 - 0.5) / 0.5",
+    "pad": "right, zeros"
+   },
+   "rec_batch": {
+    "size": 6,
+    "sort_by_ratio": true,
+    "sort": "stable (list.sort)"
+   }
+  },
+  "postprocessing": {
+   "db": {
+    "thresh": 0.3,
+    "box_thresh": 0.6,
+    "max_candidates": 1000,
+    "unclip_ratio": 1.5,
+    "min_size": 3.0,
+    "score_mode": "fast",
+    "use_dilation": false
+   },
+   "decoder": "greedy",
+   "beam_width": null,
+   "decode_policy": {
+    "mode": "greedy",
+    "beam_width": 8,
+    "sel_tau": 0.0,
+    "sel_margin": 0.0,
+    "space_bias_ko": 0.0,
+    "space_bias_lat": 0.0
+   },
+   "rec_score_thresh": 0.0,
+   "dedupe": {
+    "enabled": true,
+    "iou": 0.5,
+    "containment": 0.9
+   },
+   "text_normalisation": "Unicode NFC (raw text kept as text_raw)",
+   "reading_order": "postprocess.sort_reading_order(overlap=0.5) v0.1",
+   "empty_text": "dropped after recognition (flag empty_text)"
+  },
+  "cuda_provider_options": {
+   "device_id": "0",
+   "has_user_compute_stream": "0",
+   "cudnn_conv1d_pad_to_nc1d": "0",
+   "user_compute_stream": "0",
+   "gpu_external_alloc": "0",
+   "gpu_mem_limit": "18446744073709551615",
+   "enable_cuda_graph": "0",
+   "gpu_external_free": "0",
+   "gpu_external_empty_cache": "0",
+   "arena_extend_strategy": "kNextPowerOfTwo",
+   "cudnn_conv_algo_search": "EXHAUSTIVE",
+   "do_copy_in_default_stream": "1",
+   "enable_cudnn": "1",
+   "cudnn_conv_use_max_workspace": "1",
+   "external_data_loader_chunk_bytes": "2097152",
+   "min_num_runs_before_cuda_graph_capture": "2",
+   "tunable_op_enable": "0",
+   "tunable_op_tuning_enable": "0",
+   "tunable_op_max_tuning_duration_ms": "0",
+   "prefer_nhwc": "0",
+   "use_ep_level_unified_stream": "0",
+   "use_tf32": "0",
+   "sdpa_kernel": "0",
+   "fuse_conv_bias": "0",
+   "external_data_loader_reading_threads": "4",
+   "external_data_loader_pinned_memory_bytes": "33554432"
+  },
+  "rec_output_mode": "full",
+  "model_variants": {
+   "det": null,
+   "rec": null
+  }
+ },
+ "v01_equivalent_cpu": {
+  "det_model": "ppocr.v5.mobile_det",
+  "rec_model": "ppocr.v5.korean_mobile_rec",
+  "det_revision": "e6f4fa85f00e168c862bc462aebca69eef9b3d3d",
+  "rec_revision": "5c6f574b8e2230adf4287b33e736d71b9fabd28e",
+  "device": "cpu",
+  "det_ep": "CPUExecutionProvider",
+  "rec_ep": "CPUExecutionProvider",
+  "det_limit": "min:64",
+  "db": {
+   "thresh": 0.3,
+   "box_thresh": 0.6,
+   "max_candidates": 1000,
+   "unclip_ratio": 1.5,
+   "min_size": 3.0,
+   "score_mode": "fast",
+   "use_dilation": false
+  },
+  "decoder": "greedy",
+  "rec_batch_size": 6,
+  "intra_op_threads": null,
+  "cuda_tf32": null,
+  "model_files": {
+   "ppocr.v5.mobile_det/inference.onnx": "a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d",
+   "ppocr.v5.mobile_det/inference.yml": "98069072e1b6b37d727fd9d9f11725faa46d6ea0de012f2ed26caea011c37699",
+   "ppocr.v5.korean_mobile_rec/inference.onnx": "92f0b7785e64fc9090106a241cf4c1eb97472824558272751b88a2a4476d3a08",
+   "ppocr.v5.korean_mobile_rec/inference.yml": "f757fa1c40e99edcf27e9cce879b93eb2a51fa46f5ef39095689b8c37dd75998"
+  },
+  "dictionary": {
+   "sha256": "2adda93b03f553a4b505f2f3ec9c61e57e16978c4c8006dcc966798ea8645bd9",
+   "classes": 11947,
+   "layout": "index 0 = CTC blank, then inference.yml character_dict in order, last = space (use_space_char)",
+   "source": "rec inference.yml"
+  },
+  "rec_output": "per-frame softmax probabilities (verified: rows sum to 1)",
+  "precision": "fp32",
+  "config": {
+   "device": "cpu",
+   "det_model_id": "ppocr.v5.mobile_det",
+   "rec_model_id": "ppocr.v5.korean_mobile_rec",
+   "det_limit_side_len": 64,
+   "det_limit_type": "min",
+   "det_max_side_limit": 4000,
+   "db": null,
+   "rec_batch_size": 6,
+   "rec_sort_by_ratio": true,
+   "rec_width_bucket": 0,
+   "decoder": "greedy",
+   "beam_width": 8,
+   "sel_tau": 0.0,
+   "sel_margin": 0.0,
+   "space_bias_ko": 0.0,
+   "space_bias_lat": 0.0,
+   "crop_policy": null,
+   "det_two_pass": null,
+   "cuda_ep_options": null,
+   "rec_output": "full",
+   "model_variant": null,
+   "retry": null,
+   "rec_score_thresh": 0.0,
+   "dedupe": true,
+   "intra_op_threads": null,
+   "cuda_tf32": false,
+   "profile_prefix": null,
+   "models_dir": null,
+   "deployment_profile": "benchmark",
+   "skip_artifact_verification": false,
+   "db_effective": {
+    "thresh": 0.3,
+    "box_thresh": 0.6,
+    "max_candidates": 1000,
+    "unclip_ratio": 1.5,
+    "min_size": 3.0,
+    "score_mode": "fast",
+    "use_dilation": false
+   }
+  },
+  "config_sha256": "341d4abfa10688e9c446eda62a50f68e0357bcb6a2ed39a8615d2fefc758f9c8",
+  "preprocessing": {
+   "det_resize": "min:64, multiple of 32, max side 4000, cv2 INTER_LINEAR",
+   "det_normalize": {
+    "mean": [
+     0.485,
+     0.456,
+     0.406
+    ],
+    "std": [
+     0.229,
+     0.224,
+     0.225
+    ],
+    "scale": 0.00392156862745098,
+    "channel_order": "BGR"
+   },
+   "crop": "DLT homography + cv2.warpPerspective INTER_CUBIC, BORDER_REPLICATE; size int(max edge lengths); rotate 90° CCW if H/W >= 1.5",
+   "crop_policy": {
+    "rounding": "none",
+    "pad_x_px": 0.0,
+    "pad_y_px": 0.0,
+    "pad_x_rel": 0.0,
+    "pad_y_rel": 0.0,
+    "warp_interp": "cubic",
+    "rec_interp": "linear"
+   },
+   "rec_resize": {
+    "height": 48,
+    "min_width": 320,
+    "max_width": 3200,
+    "interpolation": "INTER_LINEAR",
+    "normalize": "(x/255 - 0.5) / 0.5",
+    "pad": "right, zeros"
+   },
+   "rec_batch": {
+    "size": 6,
+    "sort_by_ratio": true,
+    "sort": "stable (list.sort)"
+   }
+  },
+  "postprocessing": {
+   "db": {
+    "thresh": 0.3,
+    "box_thresh": 0.6,
+    "max_candidates": 1000,
+    "unclip_ratio": 1.5,
+    "min_size": 3.0,
+    "score_mode": "fast",
+    "use_dilation": false
+   },
+   "decoder": "greedy",
+   "beam_width": null,
+   "decode_policy": {
+    "mode": "greedy",
+    "beam_width": 8,
+    "sel_tau": 0.0,
+    "sel_margin": 0.0,
+    "space_bias_ko": 0.0,
+    "space_bias_lat": 0.0
+   },
+   "rec_score_thresh": 0.0,
+   "dedupe": {
+    "enabled": true,
+    "iou": 0.5,
+    "containment": 0.9
+   },
+   "text_normalisation": "Unicode NFC (raw text kept as text_raw)",
+   "reading_order": "postprocess.sort_reading_order(overlap=0.5) v0.1",
+   "empty_text": "dropped after recognition (flag empty_text)"
+  },
+  "cuda_provider_options": null,
+  "rec_output_mode": "full",
+  "model_variants": {
+   "det": null,
+   "rec": null
+  }
+ },
+ "rules": [
+  "no default setting or algorithm change during Stage E; a needed change stops the stage and the Final Blind is recorded as no longer blind",
+  "the Final Blind Test is opened once, with a logged unseal reason"
+ ]
+}
