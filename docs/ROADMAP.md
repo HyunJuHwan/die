@@ -126,7 +126,7 @@ DocOCR v0.1 Baseline은 2026-11-30에 고정했다(OCR_BASELINE_REPORT.md). v0.2
 | B. 정확도 | EXP-003 crop 경계·parity → EXP-004 디코딩·공백 → EXP-009 Adaptive Resolution → EXP-002(축소). EXP-001은 조건부 | ✅ 완료 → 체크포인트 `docs/CHECKPOINT_DOCOCR_V02_STAGE_B.md`. EXP-004 V2′(한글 줄 공백 bias) **채택**(ADR-0014, 기본값 변경 `5e11287`), 새 기준선 v0.2-B(R-015). EXP-003·009·002 Rejected(EXP-009 영역 단위 재검출 Deferred), 선택적 beam Optional |
 | C. 런타임 | EXP-007 ORT → EXP-008 FP16/INT8 → EXP-005+006(통합·축소) | ✅ 완료 → 체크포인트 `docs/CHECKPOINT_DOCOCR_V02_STAGE_C.md`(R-016). 기본값 변경 후보 없음: EXP-007 CPU 12스레드 Optional(하드웨어 종속), VRAM 원인 옵션·출력 축소·FP16·INT8·배치/버킷 Rejected |
 | D. 적응형 | EXP-010 Confidence Calibration → EXP-011 Selective Retry | ✅ 완료 → 체크포인트 `docs/CHECKPOINT_DOCOCR_V02_STAGE_D.md`(R-017). 기본값 변경 후보 없음: 인식 줄 calibrator Optional(실문서 ECE −75~−85%, 합성 효과 없음), 검출 calibration·selective retry Rejected |
-| E. 통합 | 채택 항목 통합, Combined Benchmark, 회귀, 라이선스 감사, v0.2 RC(로컬 태그), C++ 이식 노트 | ⏭ |
+| E. 통합 | 채택 항목 통합, Combined Benchmark, 회귀, 라이선스 감사, v0.2 RC(로컬 태그), C++ 이식 노트 | ✅ RC1 → `docs/DOCOCR_V02_FINAL_REPORT.md`, 체크포인트 E. 기본값 고정 `02fd392`, Final Blind KDoc +15.6pt [+9.6, +24.0], 로컬 태그 `v0.2.0-rc1`(push 안 함), RC 독립 리뷰 대기 |
 
 - 실험 순서는 승인 D13을 따른다. Stage A 오류 분석 결과로 조정할 수 있고, 조정하면 근거를 `experiments/registry.yaml`과 체크포인트에 남긴다.
 - 읽기 순서 문제와 다단 문서의 높은 page CER은 DocLayout / DocStructure 과제로 관리한다(v0.2 범위 밖).
