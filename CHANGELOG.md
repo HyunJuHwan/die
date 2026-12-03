@@ -1,7 +1,15 @@
 # Changelog
 
 All notable changes to the Document Intelligence Engine. Dates are UTC. Versions follow the
-package version in `pyproject.toml`; tags are local (not pushed) until the owner decides.
+package version in `pyproject.toml`. Tags `v0.2.0-rc1` and `v0.2.0` are pushed with owner approval (Item #16).
+
+## [0.2.0] — 2026-12-03 — DocOCR v0.2
+
+Final release of DocOCR v0.2 (owner approval, Item #16). **Identical to 0.2.0rc1 except the
+version metadata**: no engine, default-setting or model change since the freeze `02fd392`
+(`config_sha256` CPU `c49a5fcf…` / CUDA `13274c7b…` unchanged). Changes since rc1: RC review
+(Codex, no Critical/High) documentation fixes `d688d7f`, version 0.2.0rc1 -> 0.2.0. Release
+notes: `docs/RELEASE_NOTES_DOCOCR_V0.2.0.md`; final report: `docs/DOCOCR_V02_FINAL_REPORT.md`.
 
 ## [0.2.0rc1] — 2026-12-03 — DocOCR v0.2 Release Candidate 1
 

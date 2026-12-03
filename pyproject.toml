@@ -1,6 +1,6 @@
 [project]
 name = "document-intelligence"
-version = "0.2.0rc1"
+version = "0.2.0"
 description = "Multilingual Document Intelligence Engine (core, adapters, evaluation harness)"
 readme = "README.md"
 requires-python = ">=3.11"
