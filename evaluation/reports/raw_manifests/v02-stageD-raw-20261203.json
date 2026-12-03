@@ -1,0 +1,239 @@
+{
+ "root": "evaluation/reports/raw",
+ "created_at": "2026-12-03T00:22:57+00:00",
+ "note": "DocOCR v0.2 Stage D: files added since v02-stageC-raw-20261202 (earlier files: 908 unchanged, 1 changed, 0 missing; re-verified at creation) | changed file included at its current version: lock_history.jsonl (append-only lock log; stale-lock takeover of the stalled EXP-011 run)",
+ "files": 46,
+ "bytes": 47988551,
+ "entries": [
+  {
+   "path": "ocr-20261202T101210Z-32e3fc/pages.jsonl",
+   "bytes": 2778345,
+   "sha256": "1477649447e30feea670abbed2fa0142655a533c32eafc11c00019105c6e71d8"
+  },
+  {
+   "path": "ocr-20261202T101210Z-32e3fc/run.json",
+   "bytes": 33426,
+   "sha256": "6ef32e43958837b8fd100fa855e352ab63be9c346a926cdc2edd516bc4867e3d"
+  },
+  {
+   "path": "ocr-20261202T235656Z-7ea01c/pages.jsonl",
+   "bytes": 14697798,
+   "sha256": "999fa3d78041f72c449c3d1f0ef90761f42c1a8a721bba591014d7c831cba42f"
+  },
+  {
+   "path": "ocr-20261202T235656Z-7ea01c/run.json",
+   "bytes": 230590,
+   "sha256": "9500c17a49b738c27b22301048d823ddd82b927f779decda2df27abc880605e4"
+  },
+  {
+   "path": "ocr-20261202T235656Z-7ea01c/summary.json",
+   "bytes": 349555,
+   "sha256": "63f4c2812895b7a1b21184ff56d5b4f5119a4cb7927a003dc1b60269e24198b1"
+  },
+  {
+   "path": "ocr-20261203T000702Z-1bc8a9/pages.jsonl",
+   "bytes": 14966795,
+   "sha256": "953107463948822d221d51ca9a7c4773d063946ba4f79b1081c144e8b05ed031"
+  },
+  {
+   "path": "ocr-20261203T000702Z-1bc8a9/run.json",
+   "bytes": 230513,
+   "sha256": "8d002a342720c3bdfd8d51bbf6d800b87f7a4ee77c2d9f6b06c3fb5dd3be21fd"
+  },
+  {
+   "path": "ocr-20261203T000702Z-1bc8a9/summary.json",
+   "bytes": 349401,
+   "sha256": "e3b54a9309f64914a870e23db33c4dfa7440c8bd5a4e675f94a2b41c7a73b1a2"
+  },
+  {
+   "path": "receval-20261202T100111Z-462fd1/lines.jsonl",
+   "bytes": 1786388,
+   "sha256": "07ec1cfe2c3b2bb3a3517b3abfddcef6259d448d26a5f490ed61f609fafb3c9b"
+  },
+  {
+   "path": "receval-20261202T100111Z-462fd1/run.json",
+   "bytes": 7314,
+   "sha256": "33be0423ed0542898b8e799e7b6f2d7ccadfe8c72802619b2554005ac073a6be"
+  },
+  {
+   "path": "receval-20261202T100111Z-462fd1/summary.json",
+   "bytes": 4549,
+   "sha256": "78eeee1c770bf2a1fe226eb5b3bcfc0f4c8d11ef0de4903def04e0881a8911f5"
+  },
+  {
+   "path": "v02-stageA/gate-stageD-final/core_pytest.log",
+   "bytes": 1598,
+   "sha256": "889e99f620370321dc644c694bea7714615ab2cd0686ae2738d8a46d0f171a96"
+  },
+  {
+   "path": "v02-stageA/gate-stageD-final/license.log",
+   "bytes": 1560,
+   "sha256": "54a974cdd5ac3d295679251982e310ee82fb2f9a1ab93d024543ed666422001d"
+  },
+  {
+   "path": "v02-stageA/gate-stageD-final/ml_pytest.log",
+   "bytes": 522,
+   "sha256": "441b371a6bf8fe3d21d1c5a372754961976d8454f723bf7756df6999a61a105b"
+  },
+  {
+   "path": "v02-stageA/gate-stageD-final/model_gpu.log",
+   "bytes": 116,
+   "sha256": "edc1974e5bb7cbe7a5d7ba074b101a8550bdd8636e5e7d37c805e087c94da5a8"
+  },
+  {
+   "path": "v02-stageA/gate-stageD-final/models_verify.log",
+   "bytes": 367,
+   "sha256": "50f5ec71bb4bc4f3473c4726c63ead802e77ee28e34222a936349b8815c3874c"
+  },
+  {
+   "path": "v02-stageA/gate-stageD-final/mypy.log",
+   "bytes": 45,
+   "sha256": "6d410047aac8d2d35cb87d9bc690c684161b60c2b5f4c3c384f97cdbe48619c0"
+  },
+  {
+   "path": "v02-stageA/gate-stageD-final/ruff.log",
+   "bytes": 19,
+   "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+  },
+  {
+   "path": "v02-stageA/gate-stageD-final/summary.tsv",
+   "bytes": 385,
+   "sha256": "7db77b37a841ec2f50ef9d4ac6e0251d651c2cf85fc53b5a5f68ca66e389d5fc"
+  },
+  {
+   "path": "v02-stageA/gate-stageD-final/wheel.log",
+   "bytes": 69,
+   "sha256": "67377abd5f916b5245be40499d468feddca5b3ee51d2ea2edb19187c06ec7097"
+  },
+  {
+   "path": "v02-stageD/exp010/calibrators.json",
+   "bytes": 31812,
+   "sha256": "bb56113d861254494e0cabcdbc8493672333f20632a7b059b8937fb111a689f5"
+  },
+  {
+   "path": "v02-stageD/exp010/h10_3.json",
+   "bytes": 521,
+   "sha256": "ad142b350eda184e1349b807493e49236f081399239282bf5ad31089036c4dfd"
+  },
+  {
+   "path": "v02-stageD/exp010/h10_3.txt",
+   "bytes": 464,
+   "sha256": "3881b68d54b9cd484e0e394e7123c603c38c33d1bdb881b9bc0b6c72cbb377e5"
+  },
+  {
+   "path": "v02-stageD/exp010/receval_jitter_legacy.log",
+   "bytes": 632,
+   "sha256": "9da20366ba3543c439ff4c272e32595ad413ced8a85027f87732670fd63290f7"
+  },
+  {
+   "path": "v02-stageD/exp010/records.json",
+   "bytes": 6138344,
+   "sha256": "134a8edc505224b4bea59a8c170d33a0de3f0fa90afa983a0734dc6e211c9383"
+  },
+  {
+   "path": "v02-stageD/exp010/report.json",
+   "bytes": 75681,
+   "sha256": "1a6530e41a17565df8770b07c577c4ef222733ad33741d8db7c3bdd7cf3980c1"
+  },
+  {
+   "path": "v02-stageD/exp010/repro_platt_before_fix.log",
+   "bytes": 216,
+   "sha256": "f5289b5e45edba09c4b2bfa031dfed9406da9342899b9ff0bf578f94da897918"
+  },
+  {
+   "path": "v02-stageD/exp010/run.log",
+   "bytes": 2230,
+   "sha256": "1a2c15ef9228f2bd87d7dec82cdc2e2e6f6a6d0a53c4fdeb3dac3a03586d37a3"
+  },
+  {
+   "path": "v02-stageD/exp010/run1_platt_bug/calibrators.json",
+   "bytes": 34544,
+   "sha256": "37e672a50edc47444611618ffc1ef9f10e96e4736e980407353c409344a979ef"
+  },
+  {
+   "path": "v02-stageD/exp010/run1_platt_bug/records.json",
+   "bytes": 6136813,
+   "sha256": "956616baed329bd5097b2d8d4bd2fc90fa1aef1decc10aafd99bdca541a165ce"
+  },
+  {
+   "path": "v02-stageD/exp010/run1_platt_bug/report.json",
+   "bytes": 78470,
+   "sha256": "f79a3e20b07f170bfb5ebf98bbbecb60ab88a5795c20fbeb8d7e5954b21f3f78"
+  },
+  {
+   "path": "v02-stageD/exp010/run1_platt_bug/run.log",
+   "bytes": 2621,
+   "sha256": "bf8f7342e46ffd04b9ca23a5efbeb2991b90ba319aba964328ccb58ca635167b"
+  },
+  {
+   "path": "v02-stageD/exp010/run1_platt_bug/summary.txt",
+   "bytes": 4523,
+   "sha256": "8635d5c2738ff76946706964a1f95a9b94becb99e55295917d61c41f5e85a9c8"
+  },
+  {
+   "path": "v02-stageD/exp010/summary.txt",
+   "bytes": 4459,
+   "sha256": "361582623b54b72738bbae372b328e7a65e107890adfab042b211237fc2a5eaa"
+  },
+  {
+   "path": "v02-stageD/exp011/chain_grid.log",
+   "bytes": 76,
+   "sha256": "8af2ed8d6c0ed27baafe6d993b723c94a21ca89c9b526e283f80c450f50da62f"
+  },
+  {
+   "path": "v02-stageD/exp011/chain_grid_a.log",
+   "bytes": 175,
+   "sha256": "f13ed53d61e61c2954d0125849e48dd4744c6221df6da224566ba9acf6fd42b3"
+  },
+  {
+   "path": "v02-stageD/exp011/chain_grid_b.log",
+   "bytes": 175,
+   "sha256": "fa6dcac5fc60a0c57f845a9f23a2f5a3230c23fe7da2eedc4a6d9030f5d1609b"
+  },
+  {
+   "path": "v02-stageD/exp011/dev_grid.log",
+   "bytes": 802,
+   "sha256": "1c72a92ef3aa63cadf3fd9bbb4df38df17074b180118e7457fc1bf51625b9b8c"
+  },
+  {
+   "path": "v02-stageD/exp011/dev_grid_a.log",
+   "bytes": 6149,
+   "sha256": "c03a138e1b42d3d1eab08228206481b72ebf6de9e3228e659e9c119fc1943424"
+  },
+  {
+   "path": "v02-stageD/exp011/dev_grid_b.log",
+   "bytes": 6169,
+   "sha256": "fd9725bf937feee41b2f8c4e6a040cc41e35df75e3f30c86fbd5b9ac043c229b"
+  },
+  {
+   "path": "v02-stageD/exp011/grid_a.txt",
+   "bytes": 317,
+   "sha256": "560215b3e10ed3661081cb5b5d192d0a9e6a4431803468fe1c1b91f770aa0d6c"
+  },
+  {
+   "path": "v02-stageD/exp011/grid_b.txt",
+   "bytes": 319,
+   "sha256": "2271c717e4708ca79af6287f832634ce17a59c98c54fb68ff656a2da25bef7d2"
+  },
+  {
+   "path": "v02-stageD/exp011/grid_selection.json",
+   "bytes": 18637,
+   "sha256": "ab58f57085f14f3f7421469be9ceddd53fc88cabdcdb66f94a6e5e0b5b811959"
+  },
+  {
+   "path": "v02-stageD/exp011/grid_selection.txt",
+   "bytes": 4207,
+   "sha256": "1b586b63951757112df1f95f7bdd6a241a652fcf3f659bc19b366375a2e8b70c"
+  },
+  {
+   "path": "v02-stageD/exp011/interrupted_run_note.txt",
+   "bytes": 293,
+   "sha256": "2ffd32a6997c60aa0583aac35562598d6fd9cb046677048608d8ae52a5940c31"
+  },
+  {
+   "path": "lock_history.jsonl",
+   "bytes": 547,
+   "sha256": "a77d9ea3e8d593d9364a909ca389d3f8f6bd2366a3c3e3d11accf099224eb083"
+  }
+ ]
+}
